@@ -8,6 +8,8 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 
+from typing import List
+
 def scrape_website(url: str):
     options = webdriver.ChromeOptions()
     options.add_argument("--headless")  # Optional, removes the browser window
@@ -48,6 +50,8 @@ def scrape_website(url: str):
             if (lines[0][-2:] in ["AM", "PM"]):
                 lines.pop(0)
             if lines[0][:1] == "#":
+                lines.pop(0)
+            if lines[0][:5] == "FINAL":
                 lines.pop(0)
 
             try:
@@ -159,6 +163,44 @@ def convert_oddstrader_team_names(matchups: pd.DataFrame):
 
     return matchups
 
+def pull_home_prediction(year: int, all_teams: pd.DataFrame, predictions, away_team: str, home_team: str, neutral_court = False):
+    if home_team not in all_teams['TeamName'].values:
+        print('no team found for ' + home_team)
+        return None
+    if away_team not in all_teams['TeamName'].values:
+        print('no team found for ' + away_team)
+        return None
+    home_id = teams[teams['TeamName'] == home_team]['TeamID'].values[0]
+    away_id = teams[teams['TeamName'] == away_team]['TeamID'].values[0]
+    #print(home_team, away_team, home_id, away_id)
+
+    if not neutral_court:
+        if home_id < away_id:
+            home_win_prob = predictions[(predictions['Season'] == year) & (predictions['TeamID'] == home_id) & (predictions['OppTeamID'] == away_id) & (predictions['Loc'] == 1)]['Pred'].values[0]
+        else:
+            home_win_prob = 1 - predictions[(predictions['Season'] == year) & (predictions['TeamID'] == away_id) & (predictions['OppTeamID'] == home_id) & (predictions['Loc'] == -1)]['Pred'].values[0]
+    else:
+        if home_id < away_id:
+            home_win_prob = predictions[(predictions['Season'] == year) & (predictions['TeamID'] == home_id) & (predictions['OppTeamID'] == away_id) & (predictions['Loc'] == 0)]['Pred'].values[0]
+        else:
+            home_win_prob = 1 - predictions[(predictions['Season'] == year) & (predictions['TeamID'] == away_id) & (predictions['OppTeamID'] == home_id) & (predictions['Loc'] == 0)]['Pred'].values[0]
+
+    away_win_prob = 1 - home_win_prob
+    matchup_probs = {
+    "home_team": home_team,
+    "away_team": away_team,
+    "home_win_prob": home_win_prob,
+    "away_win_prob": away_win_prob
+    }
+
+    #print(away_team, away_win_prob)
+    #print(home_team, home_win_prob)
+    #print(100/min(home_win_prob, away_win_prob) - 100)
+
+    return home_win_prob
+
+
+
 if __name__ == "__main__":
     print('doing oddstrader')
     offering_dict = scrape_website("https://www.oddstrader.com/ncaa-college-basketball/?eid&g=game&m=money")
@@ -169,4 +211,21 @@ if __name__ == "__main__":
     kaggle_named['HomeProbOffered'] = np.where(kaggle_named['HomeOddsOffered'] < 0, kaggle_named['HomeOddsOffered'] / (kaggle_named['HomeOddsOffered'] - 100), 100 / (kaggle_named['HomeOddsOffered'] + 100))
     kaggle_named['MatchupString'] = kaggle_named['AwayTeam'] + " at " + kaggle_named['HomeTeam']
 
-    print(kaggle_named)
+    teams = pd.read_csv("data/men/MTeams.csv")
+    my_predictions = pd.read_csv("MAllPredictions.csv")
+    home_prob = pull_home_prediction(2025, teams, my_predictions, away_team = 'Northwestern', home_team = 'Minnesota', neutral_court = True)
+
+    #kaggle_named['MyAwayWinProb'] = 1 - kaggle_named['HomeTeam'].apply(lambda x: pull_prediction(year=2025, all_teams=teams, predictions=my_predictions, home_team=x, away_team = kaggle_named['AwayTeam'], neutral_court=True))
+    kaggle_named['MyAwayWinProb'] = 1 - kaggle_named.apply(
+        lambda row: pull_home_prediction(
+            year=2025, all_teams=teams, predictions=my_predictions,
+            home_team=row['HomeTeam'], away_team=row['AwayTeam'],
+            neutral_court=True
+        ),axis=1)
+    kaggle_named['MyHomeWinProb'] = 1 - kaggle_named['MyAwayWinProb']
+    kaggle_named['AwayEdge'] = kaggle_named['MyAwayWinProb'] - kaggle_named['AwayProbOffered']
+    kaggle_named['HomeEdge'] = kaggle_named['MyHomeWinProb'] - kaggle_named['HomeProbOffered']
+    kaggle_named['MaxEdge'] = np.where(kaggle_named['HomeEdge'] > kaggle_named['AwayEdge'], kaggle_named['HomeEdge'],kaggle_named['AwayEdge'])
+    kaggle_named.sort_values(by=['MaxEdge'], ascending=False, inplace=True)
+    #combined
+    print(kaggle_named.head(10))

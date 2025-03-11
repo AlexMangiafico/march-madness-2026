@@ -29,7 +29,7 @@ def predict_future_games(matchups: pd.DataFrame, feature_cols: List[str], model_
     print('model', model)
     predictions = model.predict_proba(X_future_scaled)[:, 1]  # Probability of the positive class (Win)
     print('predictions', predictions)
-    matchups['WinProb'] = predictions
+    matchups['Pred'] = predictions
     return matchups
 
 
@@ -86,8 +86,8 @@ if __name__ == "__main__":
     predict_features = [col for col in m_matchups_features.columns if ('Product' in col or col in ['Loc']) and 'Points' not in col]
 
     m_predictions = predict_future_games(m_matchups_features, predict_features, 'models/m_lr_model.pkl', 'models/m_lr_scaler.pkl')
-    m_only_prediction = m_predictions[['TeamID', 'OppTeamID', 'Side', 'Season', 'Loc', 'WinProb']]
+    m_only_prediction = m_predictions[['TeamID', 'OppTeamID', 'Side', 'Season', 'Loc', 'Pred']]
     m_only_prediction.to_csv("MAllPredictions.csv", index=False)
     w_predictions = predict_future_games(w_matchups_features, predict_features, 'models/w_lr_model.pkl', 'models/w_lr_scaler.pkl')
-    w_only_prediction = w_predictions[['TeamID', 'OppTeamID', 'Side', 'Season', 'Loc', 'WinProb']]
+    w_only_prediction = w_predictions[['TeamID', 'OppTeamID', 'Side', 'Season', 'Loc', 'Pred']]
     w_only_prediction.to_csv("WAllPredictions.csv", index=False)
