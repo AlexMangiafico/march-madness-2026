@@ -51,8 +51,8 @@ def side_year_possible_matchups(teams, year):
     return all_possible_matchups
 
 def create_all_possible_matchups(years: range):
-    m_all_teams = pd.read_csv('data/men/MTeams.csv')
-    w_all_teams = pd.read_csv('data/women/WTeams.csv')
+    m_all_teams = pd.read_csv('kaggle_data/men/MTeams.csv')
+    w_all_teams = pd.read_csv('kaggle_data/women/WTeams.csv')
 
     # These columns aren't provided, I guess we're supposed to assume the schools have been the same?????
     w_all_teams['FirstD1Season'] = 2000
@@ -87,7 +87,7 @@ if __name__ == "__main__":
 
     m_predictions = predict_future_games(m_matchups_features, predict_features, 'models/m_lr_model.pkl', 'models/m_lr_scaler.pkl')
     m_only_prediction = m_predictions[['TeamID', 'OppTeamID', 'Side', 'Season', 'Loc', 'Pred']]
-    m_only_prediction.to_csv("MAllPredictions.csv", index=False)
+    m_only_prediction.to_csv("stored_csvs/MAllPredictions.csv", index=False)
     w_predictions = predict_future_games(w_matchups_features, predict_features, 'models/w_lr_model.pkl', 'models/w_lr_scaler.pkl')
     w_only_prediction = w_predictions[['TeamID', 'OppTeamID', 'Side', 'Season', 'Loc', 'Pred']]
-    w_only_prediction.to_csv("WAllPredictions.csv", index=False)
+    w_only_prediction.to_csv("stored_csvs/WAllPredictions.csv", index=False)

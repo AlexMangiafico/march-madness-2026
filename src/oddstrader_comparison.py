@@ -29,10 +29,10 @@ def scrape_website(url: str):
     try:
         # Wait for the game rows to be available (Adjust the selector as needed)
         WebDriverWait(driver, 10).until(
-            EC.presence_of_element_located((By.CSS_SELECTOR, "tr[data-cy='participant-row']")))
+            EC.presence_of_element_located((By.CSS_SELECTOR, "tr[kaggle_data-cy='participant-row']")))
 
         # Find all the rows that contain matchups and betting lines
-        game_rows = driver.find_elements(By.CSS_SELECTOR, "tr[data-cy='participant-row']")
+        game_rows = driver.find_elements(By.CSS_SELECTOR, "tr[kaggle_data-cy='participant-row']")
 
         # Check if we found the rows
         if not game_rows:
@@ -199,33 +199,36 @@ def pull_home_prediction(year: int, all_teams: pd.DataFrame, predictions, away_t
 
     return home_win_prob
 
+def build_comparison_df(oddstrader_matchups, teams, my_predictions):
+    matchups['AwayProbOffered'] = np.where(matchups['AwayOddsOffered'] < 0, matchups['AwayOddsOffered'] / (
+            matchups['AwayOddsOffered'] - 100), 100 / (matchups['AwayOddsOffered'] + 100))
+    matchups['HomeProbOffered'] = np.where(matchups['HomeOddsOffered'] < 0, matchups['HomeOddsOffered'] / (
+            matchups['HomeOddsOffered'] - 100), 100 / (matchups['HomeOddsOffered'] + 100))
+    matchups['MatchupString'] = matchups['AwayTeam'] + " at " + matchups['HomeTeam']
 
+    # home_prob = pull_home_prediction(2025, teams, my_predictions, away_team = 'Northwestern', home_team = 'Minnesota', neutral_court = True)
 
-if __name__ == "__main__":
-    print('doing oddstrader')
-    offering_dict = scrape_website("https://www.oddstrader.com/ncaa-college-basketball/?eid&g=game&m=money")
-    matchups = offering_dict_to_df(offering_dict)
-    kaggle_named = convert_oddstrader_team_names(matchups)
-
-    kaggle_named['AwayProbOffered'] = np.where(kaggle_named['AwayOddsOffered'] < 0,kaggle_named['AwayOddsOffered'] / (kaggle_named['AwayOddsOffered'] - 100), 100 / (kaggle_named['AwayOddsOffered'] + 100))
-    kaggle_named['HomeProbOffered'] = np.where(kaggle_named['HomeOddsOffered'] < 0, kaggle_named['HomeOddsOffered'] / (kaggle_named['HomeOddsOffered'] - 100), 100 / (kaggle_named['HomeOddsOffered'] + 100))
-    kaggle_named['MatchupString'] = kaggle_named['AwayTeam'] + " at " + kaggle_named['HomeTeam']
-
-    teams = pd.read_csv("data/men/MTeams.csv")
-    my_predictions = pd.read_csv("MAllPredictions.csv")
-    home_prob = pull_home_prediction(2025, teams, my_predictions, away_team = 'Northwestern', home_team = 'Minnesota', neutral_court = True)
-
-    #kaggle_named['MyAwayWinProb'] = 1 - kaggle_named['HomeTeam'].apply(lambda x: pull_prediction(year=2025, all_teams=teams, predictions=my_predictions, home_team=x, away_team = kaggle_named['AwayTeam'], neutral_court=True))
-    kaggle_named['MyAwayWinProb'] = 1 - kaggle_named.apply(
+    # kaggle_named['MyAwayWinProb'] = 1 - kaggle_named['HomeTeam'].apply(lambda x: pull_prediction(year=2025, all_teams=teams, predictions=my_predictions, home_team=x, away_team = kaggle_named['AwayTeam'], neutral_court=True))
+    matchups['MyAwayWinProb'] = 1 - matchups.apply(
         lambda row: pull_home_prediction(
             year=2025, all_teams=teams, predictions=my_predictions,
             home_team=row['HomeTeam'], away_team=row['AwayTeam'],
             neutral_court=True
-        ),axis=1)
-    kaggle_named['MyHomeWinProb'] = 1 - kaggle_named['MyAwayWinProb']
-    kaggle_named['AwayEdge'] = kaggle_named['MyAwayWinProb'] - kaggle_named['AwayProbOffered']
-    kaggle_named['HomeEdge'] = kaggle_named['MyHomeWinProb'] - kaggle_named['HomeProbOffered']
-    kaggle_named['MaxEdge'] = np.where(kaggle_named['HomeEdge'] > kaggle_named['AwayEdge'], kaggle_named['HomeEdge'],kaggle_named['AwayEdge'])
-    kaggle_named.sort_values(by=['MaxEdge'], ascending=False, inplace=True)
+        ), axis=1)
+    matchups['MyHomeWinProb'] = 1 - matchups['MyAwayWinProb']
+    matchups['AwayEdge'] = matchups['MyAwayWinProb'] - matchups['AwayProbOffered']
+    matchups['HomeEdge'] = matchups['MyHomeWinProb'] - matchups['HomeProbOffered']
+    matchups['MaxEdge'] = np.where(matchups['HomeEdge'] > matchups['AwayEdge'], matchups['HomeEdge'],
+                                   matchups['AwayEdge'])
+    matchups.sort_values(by=['MaxEdge'], ascending=False, inplace=True)
+    return matchups
+
+if __name__ == "__main__":
+    teams = pd.read_csv("kaggle_data/men/MTeams.csv")
+    my_predictions = pd.read_csv("stored_csvs/MAllPredictions.csv")
+    offering_dict = scrape_website("https://www.oddstrader.com/ncaa-college-basketball/?eid&g=game&m=money")
+    matchups = offering_dict_to_df(offering_dict)
+    kaggle_named = convert_oddstrader_team_names(matchups)
+    final_display = build_comparison_df(kaggle_named, teams, my_predictions)
     #combined
-    print(kaggle_named.head(10))
+    print(final_display.head(10))

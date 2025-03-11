@@ -85,7 +85,7 @@ def build_rating_features(games: pd.DataFrame, all_rating_metrics: List[str]):
 
     #Higher prevention rating means the other team gets more of this metric against you
     all_team_men_stat_ratings_df = pd.concat(all_seasons_men_team_ratings, ignore_index=True)
-    all_team_men_stat_ratings_df.to_csv("MStatRatings.csv", index=False)
+    all_team_men_stat_ratings_df.to_csv("stored_csvs/MStatRatings.csv", index=False)
 
     all_team_women_stat_ratings_df = pd.concat(all_seasons_women_team_ratings, ignore_index=True)
-    all_team_women_stat_ratings_df.to_csv("WStatRatings.csv", index=False)
+    all_team_women_stat_ratings_df.to_csv("stored_csvs/WStatRatings.csv", index=False)

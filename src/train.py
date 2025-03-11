@@ -67,8 +67,8 @@ def train_lr(matchups, feature_cols: List[str], pred_col: str = 'Win') -> Logist
     return (model, scaler)
 
 def add_rating_features_to_matchups(matchups_expanded: pd.DataFrame, all_rating_features):
-    m_ratings = pd.read_csv('MStatRatings.csv')
-    w_ratings = pd.read_csv('WStatRatings.csv')
+    m_ratings = pd.read_csv('stored_csvs/MStatRatings.csv')
+    w_ratings = pd.read_csv('stored_csvs/WStatRatings.csv')
     stat_ratings = pd.concat([m_ratings, w_ratings], ignore_index=True)
     matchups_features = matchups_expanded.merge(stat_ratings.copy(), on=['Season', 'TeamID'], how='inner')
     opp_stat_ratings = stat_ratings.rename(
@@ -98,7 +98,7 @@ def train_models(matchups):
 def create_train_matchups(begin_train_year: int):
     detailed_results = load_all_detailed_results()
     matchups = detailed_results[['Season', 'Side', 'WTeamID', 'LTeamID', 'WLoc']].copy()
-    # These are the matchups we want to train our models on, want more data but if we go back too far the game will be too different.
+    # These are the matchups we want to train our models on, want more kaggle_data but if we go back too far the game will be too different.
     # TODO figure out what year is best here, have to split by side if we want different train windows
     matchups = matchups[matchups['Season'] >= begin_train_year]
     return matchups
