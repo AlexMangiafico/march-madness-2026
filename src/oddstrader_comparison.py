@@ -1,0 +1,172 @@
+import re
+import numpy as np
+import pandas as pd
+from selenium import webdriver
+from selenium.webdriver.chrome.service import Service
+from webdriver_manager.chrome import ChromeDriverManager
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
+
+def scrape_website(url: str):
+    options = webdriver.ChromeOptions()
+    options.add_argument("--headless")  # Optional, removes the browser window
+    options.add_argument("--disable-gpu")  # Required for headless mode on Windows
+    options.add_argument("--no-sandbox")
+
+    # Initialize WebDriver
+    service = Service(ChromeDriverManager().install())
+    driver = webdriver.Chrome(service=service, options=options)
+
+    # Open the OddsTrader website
+    driver.get(url)
+
+    # Wait for the page to load fully by waiting for a specific element
+    offering_dict = {}
+
+    try:
+        # Wait for the game rows to be available (Adjust the selector as needed)
+        WebDriverWait(driver, 10).until(
+            EC.presence_of_element_located((By.CSS_SELECTOR, "tr[data-cy='participant-row']")))
+
+        # Find all the rows that contain matchups and betting lines
+        game_rows = driver.find_elements(By.CSS_SELECTOR, "tr[data-cy='participant-row']")
+
+        # Check if we found the rows
+        if not game_rows:
+            print("No game rows found!")
+
+        # Loop through each row to extract the matchups and lines
+        for game in game_rows:
+
+            # Print the entire row's text for diagnostics
+            row_text = game.text
+            lines = row_text.splitlines()
+            # if lines[0] not in teams['TeamName'].copy():
+            # lines.pop(0)
+
+            if (lines[0][-2:] in ["AM", "PM"]):
+                lines.pop(0)
+            if lines[0][:1] == "#":
+                lines.pop(0)
+
+            try:
+                team_name = lines[0]
+                moneyline = int(lines[3])
+                book = lines[4]
+                offering_dict[team_name] = (moneyline, book)
+            except Exception as e:
+                print(f"An error occurred: {e}")
+
+
+    except Exception as e:
+        print(f"An error occurred: {e}")
+
+    # Close the browser
+    driver.quit()
+    return offering_dict
+
+def offering_dict_to_df(offerings: dict):
+    team_list = list(offerings.items())
+
+    # Create pairs of consecutive teams
+    matchups = []
+    for i in range(0, len(team_list) - 1, 2):  # Step by 2
+        (away_team, (away_odds, away_book)) = team_list[i]
+        (home_team, (home_odds, home_book)) = team_list[i + 1]
+        matchups.append([away_team, away_odds, away_book, home_team, home_odds, home_book])
+
+    df = pd.DataFrame(matchups, columns=["AwayTeam", "AwayOddsOffered", "AwayBook", "HomeTeam", "HomeOddsOffered", "HomeBook"])
+    return df
+
+def convert_oddstrader_team_names(matchups: pd.DataFrame):
+    name_replacements = {
+        'Coastal Carolina': 'Coastal Car',
+        'Western': 'W',
+        'Eastern': 'E',
+        'State': 'St',
+        '(': '',
+        ')': '',
+        '.': '',
+        'Bryant University': 'Bryant',
+        'UTSA': 'UT San Antonio',
+        'Kent St': 'Kent',
+        'Green Bay': 'WI Green Bay',
+        'Albany': 'SUNY Albany',
+        'Virginia Commonwealth': 'VCU',
+        'Massachusetts-Lowell': 'MA Lowell',
+        'Saint Louis': 'St Louis',
+        'Georgia Southern': 'Ga Southern',
+        'Saint': 'St',
+        'George Washington': 'G Washington',
+        'North Carolina St': 'NC State',
+        'Fairleigh Dickinson': 'F Dickinson',
+        'LIU': 'LIU Brooklyn',
+        'USC Upstate': 'SC Upstate',
+        'Loyola Chicago': 'Loyola-Chicago',
+        'Ole Miss': 'Mississippi',
+        'Gardner-Webb': 'Gardner Webb',
+        'Florida Atlantic': 'FL Atlantic',
+        'Tennessee-Martin': 'TN Martin',
+        'Boston University': 'Boston Univ',
+        'American University': 'American Univ',
+        'Mount St Mary\'s': 'Mt St Mary\'s',
+        'Maryland-E Shore': 'MD E Shore',
+        'South Carolina St': 'S Carolina St',
+        'W Kentucky': 'WKU',
+        'Milwaukee': 'WI Milwaukee',
+        'Arkansas-Pine Bluff': 'Ark Pine Bluff',
+        'Arkansas-Little Rock': 'Ark Little Rock',
+        'Florida Atlantic': 'FL Atlantic',
+        'Queens University of Charlotte': 'Queens NC',
+        'North Carolina Central': 'NC Central',
+        'Florida International': 'Florida Intl',
+        'Abilene Christian': 'Abilene Chr',
+        'Southern University': 'Southern Univ',
+        'Cal St Bakersfield': 'CS Bakersfield',
+        'Illinois-Chicago': 'IL Chicago',
+        'Grambling St': 'Grambling',
+        'Cal St Fullerton': 'CS Fullerton',
+        'Cal St Northridge': 'CS Northridge',
+        'California Baptist': 'Cal Baptist',
+        'Mississippi Valley St': 'MS Valley St',
+        'Southern Illinois': 'S Illinois',
+        'Central Michigan': 'C Michigan',
+        'North Dakota St': 'N Dakota St',
+        'Loyola Marymount': 'Loy Marymount',
+        'SIU-Edwardsville': 'SIUE',
+        'South Dakota St': 'S Dakota St',
+        'Southeast Missouri St': 'SE Missouri St',
+        'Northern Illinois': 'N Illinois',
+        'North Carolina A&T': 'NC A&T',
+        'Charleston Southern': 'Charleston So',
+        'Nebraska-Omaha': 'NE Omaha',
+        'Southeastern Louisiana': 'SE Louisiana',
+        'Texas A&M-CC': 'TAM C. Christi',
+        'Houston Christian': 'Houston Chr',
+        'NC-Wilmington': 'UNC Wilmington',
+        'Northwestern St': 'Northwestern LA',
+        'Central Connecticut St': 'Central Conn',
+        'Prairie View A&M': 'Prairie View',
+        'Northern Colorado': 'N Colorado',
+        'St Mary\'s': 'St Mary\'s CA',
+        # Add more replacements as needed
+    }
+
+    for name in ['AwayTeam', 'HomeTeam']:
+        for old_name, new_name in name_replacements.items():
+            matchups[name] = matchups[name].str.replace(old_name, new_name, regex=False)
+
+    return matchups
+
+if __name__ == "__main__":
+    print('doing oddstrader')
+    offering_dict = scrape_website("https://www.oddstrader.com/ncaa-college-basketball/?eid&g=game&m=money")
+    matchups = offering_dict_to_df(offering_dict)
+    kaggle_named = convert_oddstrader_team_names(matchups)
+
+    kaggle_named['AwayProbOffered'] = np.where(kaggle_named['AwayOddsOffered'] < 0,kaggle_named['AwayOddsOffered'] / (kaggle_named['AwayOddsOffered'] - 100), 100 / (kaggle_named['AwayOddsOffered'] + 100))
+    kaggle_named['HomeProbOffered'] = np.where(kaggle_named['HomeOddsOffered'] < 0, kaggle_named['HomeOddsOffered'] / (kaggle_named['HomeOddsOffered'] - 100), 100 / (kaggle_named['HomeOddsOffered'] + 100))
+    kaggle_named['MatchupString'] = kaggle_named['AwayTeam'] + " at " + kaggle_named['HomeTeam']
+
+    print(kaggle_named)
