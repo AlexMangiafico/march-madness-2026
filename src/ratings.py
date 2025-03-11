@@ -1,5 +1,8 @@
+import pandas as pd
+from typing import List, Dict
+
 # Function to calculate the offensive and defensive rating adjustments
-def adjust_ratings(games_expanded, creation_ratings, prevention_ratings, metric, metric_average, iterations=1, k=.01):
+def calculate_team_ratings(games_expanded, creation_ratings, prevention_ratings, metric, metric_average, iterations=1, k=.01):
     for _ in range(iterations):
         #print(defensive_ratings[1101])
         #TODO weight late season games more heavily here maybe? Like include those rows more times?
@@ -31,4 +34,58 @@ def adjust_ratings(games_expanded, creation_ratings, prevention_ratings, metric,
             creation_ratings[opponent] += opponent_rating_adjustment
             prevention_ratings[opponent] += team_rating_adjustment
 
-    return creation_ratings, prevention_ratings
+    # Convert to DataFrame
+    team_ratings = pd.DataFrame({
+        'TeamID': list(creation_ratings.keys()),
+        metric + 'CreationRating': list(creation_ratings.values()),
+        metric + 'PreventionRating': list(prevention_ratings.values())
+    })
+
+    return team_ratings
+
+def build_rating_features(games: pd.DataFrame, all_rating_metrics: List[str]):
+    all_seasons_men_team_ratings = []
+    all_seasons_women_team_ratings = []
+
+    for side in ['Men', 'Women']:
+        side_games = games[games['Side'] == side].copy()
+        seasons = side_games['Season'].unique()
+        for y in seasons:
+            year_games = side_games[side_games['Season'] == y].copy()
+            all_metrics = None
+            for m in all_rating_metrics:
+
+                print('Side', side, 'Running Season', y, 'Metric', m)
+                year_teams = year_games['TeamID'].unique()
+
+                metric_average = year_games[m].mean()
+                print(metric_average)
+
+                creation_ratings = {team: metric_average for team in year_teams}  # Starting offensive rating of 100 for all teams
+                prevention_ratings = {team: metric_average for team in year_teams}  # Starting defensive rating of 100 for all teams
+
+                #TODO can weight k here by how late in the season it is or something
+                year_metric_team_ratings = calculate_team_ratings(year_games, creation_ratings, prevention_ratings, m, metric_average, iterations = 10, k=.01)
+                year_metric_team_ratings[m + 'LeagueAverage'] = metric_average
+
+                if all_metrics is None:
+                    all_metrics = year_metric_team_ratings
+                else:
+                    all_metrics = all_metrics.merge(year_metric_team_ratings, on = 'TeamID')
+
+
+            all_metrics['Season'] = y
+
+            #print(year_team_ratings.head())
+            if side == 'Men':
+                all_seasons_men_team_ratings.append(all_metrics)
+            else:
+                all_seasons_women_team_ratings.append(all_metrics)
+
+
+    #Higher prevention rating means the other team gets more of this metric against you
+    all_team_men_stat_ratings_df = pd.concat(all_seasons_men_team_ratings, ignore_index=True)
+    all_team_men_stat_ratings_df.to_csv("MStatRatings.csv", index=False)
+
+    all_team_women_stat_ratings_df = pd.concat(all_seasons_women_team_ratings, ignore_index=True)
+    all_team_women_stat_ratings_df.to_csv("WStatRatings.csv", index=False)
