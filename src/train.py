@@ -105,6 +105,7 @@ def create_train_matchups(begin_train_year: int):
 
 
 if __name__ == "__main__":
+    # TODO General ideas: include other features like coach experience, conference stats
     training_games = get_training_games_stats()
     rating_metrics = ['Score', 'Possessions', 'FGPercent', 'FG3Percent', 'Att3Percent', 'FTPercent', 'ORPercent',
                       'AstPercent', 'PointsPerPoss', 'TOPerPoss', 'StlPerPoss', 'BlkPerPoss', 'PFPerPoss']
@@ -112,7 +113,9 @@ if __name__ == "__main__":
     #Saves ratings to csvs ~12 minutes
     #build_rating_features(training_games, rating_metrics)
 
-    all_train_matchups = create_train_matchups(2020)
+    #TODO find the best year to start
+    #TODO do we delete LLoc eventually?
+    all_train_matchups = create_train_matchups(begin_train_year = 2020)
 
     all_train_matchups_expanded = expand_on_wl_cols(all_train_matchups)
     matchups_features = add_rating_features_to_matchups(all_train_matchups_expanded, rating_metrics)

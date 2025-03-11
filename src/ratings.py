@@ -3,9 +3,11 @@ from typing import List, Dict
 
 # Function to calculate the offensive and defensive rating adjustments
 def calculate_team_ratings(games_expanded, creation_ratings, prevention_ratings, metric, metric_average, iterations=1, k=.01):
+    # TODO Really we should hold out the games one at a time to get ratings for the whole college basketball landscape without that game, then predict the score of the game based on those...
+    # TODO can also probably produce error metrics here to generate distributions for each of these stats where we could do monte carlo to simulate a game enough to know the winner
+    # TODO some way of tracking if we've iterated enough for things to stabilize, some kind of max adj, probably just save the whole frame as prev or something
     for _ in range(iterations):
         #print(defensive_ratings[1101])
-        #TODO weight late season games more heavily here maybe? Like include those rows more times?
         #Manual injury updates?
         #TODO can also probably produce error metrics here to generate distributions for each of these stats where we could do monte carlo to simulate a game enough to know the winner
         #TODO some way of tracking if we've iterated enough for things to stabilize, some kind of max adj, probably just save the whole frame as prev or something
