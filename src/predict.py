@@ -2,27 +2,37 @@ from src.model import load_model
 from src.data_loader import load_game_data, preprocess_games
 from src.metrics import calculate_advanced_metrics
 from src.ratings import calculate_team_ratings
+from src.train import add_rating_features_to_matchups
 
+from sklearn.preprocessing import StandardScaler
 import pandas as pd
 from itertools import combinations, permutations
 from typing import List
+import joblib
 
-def predict_future_games():
+
+def predict_future_games(matchups: pd.DataFrame, feature_cols: List[str], model_path: str, scaler_path: str):
     """Predict outcomes of future games using trained model."""
-    df = load_game_data("data/future_games.csv")
-    df = preprocess_games(df)
-    df = calculate_advanced_metrics(df)
 
-    rating_metrics = ['TO_rate', 'ORB_rate', 'eFG%']
-    for metric in rating_metrics:
-        df = df.merge(calculate_team_ratings(df, metric), on='TeamID')
+    # Extract features for future games
+    X_future = matchups[feature_cols]
 
-    X_future = df[[f"{metric}_rating" for metric in rating_metrics]]
-    model = load_model("models/basketball_model.pkl")
-    predictions = model.predict(X_future)
+    scaler = joblib.load(scaler_path)
+    # Scale the features (using the same scaler used in training)
+    if scaler is None:
+        # If no scaler is passed, use default
+        scaler = StandardScaler()
 
-    df['predicted_win'] = predictions
-    df.to_csv("data/predictions.csv", index=False)
+    print('scaler', scaler)
+    X_future_scaled = scaler.transform(X_future)
+    model = load_model(model_path)
+    print('model', model)
+    predictions = model.predict_proba(X_future_scaled)[:, 1]  # Probability of the positive class (Win)
+    print('predictions', predictions)
+    matchups['WinProb'] = predictions
+    return matchups
+
+
 
 
 def side_year_possible_matchups(teams, year):
@@ -34,6 +44,7 @@ def side_year_possible_matchups(teams, year):
     for loc in [-1,0,1]:
         loc_matchups = no_loc_matchups.copy()
         loc_matchups['Loc'] = loc
+        loc_matchups['OppLoc'] = 0 - loc
         matchups_by_loc.append(loc_matchups)
 
     all_possible_matchups = pd.concat(matchups_by_loc, ignore_index=True)
@@ -62,11 +73,21 @@ def create_all_possible_matchups(years: range):
     return m_all_possible_matchups, w_all_possible_matchups
 
 if __name__ == "__main__":
-    print("asdf")
+    rating_metrics = ['Score', 'Possessions', 'FGPercent', 'FG3Percent', 'Att3Percent', 'FTPercent', 'ORPercent',
+                      'AstPercent', 'PointsPerPoss', 'TOPerPoss', 'StlPerPoss', 'BlkPerPoss', 'PFPerPoss']
     start_predict = 2021
     end_predict = 2025
     years_to_predict = range(start_predict, end_predict + 1)
 
     m_matchups, w_matchups = create_all_possible_matchups(years_to_predict)
-    print(m_matchups)
-    #predict_future_games()
+    m_matchups_features = add_rating_features_to_matchups(m_matchups, rating_metrics)
+    w_matchups_features = add_rating_features_to_matchups(w_matchups, rating_metrics)
+
+    predict_features = [col for col in m_matchups_features.columns if ('Product' in col or col in ['Loc']) and 'Points' not in col]
+
+    m_predictions = predict_future_games(m_matchups_features, predict_features, 'models/m_lr_model.pkl', 'models/m_lr_scaler.pkl')
+    m_only_prediction = m_predictions[['TeamID', 'OppTeamID', 'Side', 'Season', 'Loc', 'WinProb']]
+    m_only_prediction.to_csv("MAllPredictions.csv", index=False)
+    w_predictions = predict_future_games(w_matchups_features, predict_features, 'models/w_lr_model.pkl', 'models/w_lr_scaler.pkl')
+    w_only_prediction = w_predictions[['TeamID', 'OppTeamID', 'Side', 'Season', 'Loc', 'WinProb']]
+    w_only_prediction.to_csv("WAllPredictions.csv", index=False)

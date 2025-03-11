@@ -11,6 +11,7 @@ from sklearn.preprocessing import StandardScaler
 import pandas as pd
 import numpy as np
 from typing import List, Dict
+import joblib
 
 def expand_on_wl_cols(df_to_expand: pd.DataFrame) -> pd.DataFrame:
     df_to_expand['WLoc'] = df_to_expand['WLoc'].apply(lambda x: 1 if x == 'H' else (-1 if x == 'A' else 0))
@@ -45,23 +46,25 @@ def get_training_games_stats():
     return games_expanded_detailed
 
 
-def train_lr(matchups: pd.DataFrame, feature_cols: List[str], pred_col: str = 'Win') -> LogisticRegression:
+def train_lr(matchups, feature_cols: List[str], pred_col: str = 'Win') -> LogisticRegression:
     X = matchups[feature_cols]
     y = matchups[pred_col]
 
     scaler = StandardScaler()
     X_scaled = scaler.fit_transform(X)
 
+    X_scaled = np.array(X_scaled)
+
     model = LogisticRegression(solver='lbfgs', max_iter=1000)
     model.fit(X_scaled, y)
 
-    cv_log_loss = cross_val_score(model, X, y, cv=5, scoring='neg_log_loss')
+    cv_log_loss = cross_val_score(model, X_scaled, y, cv=5, scoring='neg_log_loss')
     cv_log_loss = -cv_log_loss
     print(f"Cross-validated log loss scores: {cv_log_loss}")
     print(f"Mean log loss: {np.mean(cv_log_loss)}")
     print(f"Standard deviation: {np.std(cv_log_loss)}")
 
-    return (model)
+    return (model, scaler)
 
 def add_rating_features_to_matchups(matchups_expanded: pd.DataFrame, all_rating_features):
     m_ratings = pd.read_csv('MStatRatings.csv')
@@ -83,10 +86,14 @@ def add_rating_features_to_matchups(matchups_expanded: pd.DataFrame, all_rating_
 def train_models(matchups):
     log_reg_features = [col for col in matchups.columns if ('Product' in col or col in ['Loc']) and 'Points' not in col]
 
-    w_lr_model = train_lr(matchups[matchups['Side'] == 'Women'], log_reg_features)
+    w_lr_model, w_lr_scaler = train_lr(matchups[matchups['Side'] == 'Women'], log_reg_features)
+    m_lr_model, m_lr_scaler = train_lr(matchups[matchups['Side'] == 'Men'], log_reg_features)
+
     save_model(w_lr_model, "models/w_lr_model.pkl")
-    m_lr_model = train_lr(matchups[matchups['Side'] == 'Men'], log_reg_features)
     save_model(m_lr_model, "models/m_lr_model.pkl")
+
+    joblib.dump(w_lr_scaler, 'models/w_lr_scaler.pkl')
+    joblib.dump(m_lr_scaler, 'models/m_lr_scaler.pkl')
 
 def create_train_matchups(begin_train_year: int):
     detailed_results = load_all_detailed_results()
@@ -102,10 +109,11 @@ if __name__ == "__main__":
     rating_metrics = ['Score', 'Possessions', 'FGPercent', 'FG3Percent', 'Att3Percent', 'FTPercent', 'ORPercent',
                       'AstPercent', 'PointsPerPoss', 'TOPerPoss', 'StlPerPoss', 'BlkPerPoss', 'PFPerPoss']
 
-    #Saves to csvs ~12 minutes
+    #Saves ratings to csvs ~12 minutes
     #build_rating_features(training_games, rating_metrics)
 
     all_train_matchups = create_train_matchups(2020)
+
     all_train_matchups_expanded = expand_on_wl_cols(all_train_matchups)
     matchups_features = add_rating_features_to_matchups(all_train_matchups_expanded, rating_metrics)
     train_models(matchups_features)
