@@ -1,4 +1,4 @@
-from src.model import load_model
+from src.model import load_model_data
 from src.data_loader import load_game_data, preprocess_games
 from src.metrics import calculate_advanced_metrics
 from src.ratings import calculate_team_ratings
@@ -11,21 +11,21 @@ from typing import List
 import joblib
 
 
-def predict_future_games(matchups: pd.DataFrame, feature_cols: List[str], model_path: str, scaler_path: str):
+def predict_future_games(matchups: pd.DataFrame, model_path: str):
     """Predict outcomes of future games using trained model."""
 
-    # Extract features for future games
-    X_future = matchups[feature_cols]
+    model_data = load_model_data(model_path)
+    model = model_data["model"]
+    feature_cols = model_data["features"]
+    scaler = model_data["scaler"]
 
-    scaler = joblib.load(scaler_path)
+    X_future = matchups[feature_cols]
     # Scale the features (using the same scaler used in training)
     if scaler is None:
         # If no scaler is passed, use default
         scaler = StandardScaler()
 
-    print('scaler', scaler)
     X_future_scaled = scaler.transform(X_future)
-    model = load_model(model_path)
     print('model', model)
     predictions = model.predict_proba(X_future_scaled)[:, 1]  # Probability of the positive class (Win)
     print('predictions', predictions)
@@ -85,9 +85,9 @@ if __name__ == "__main__":
 
     predict_features = [col for col in m_matchups_features.columns if ('Product' in col or col in ['Loc']) and 'Points' not in col]
 
-    m_predictions = predict_future_games(m_matchups_features, predict_features, 'models/m_lr_model.pkl', 'models/m_lr_scaler.pkl')
+    m_predictions = predict_future_games(m_matchups_features,'models/m_lr_model.pkl')
     m_only_prediction = m_predictions[['TeamID', 'OppTeamID', 'Side', 'Season', 'Loc', 'Pred']]
     m_only_prediction.to_csv("stored_csvs/MAllPredictions.csv", index=False)
-    w_predictions = predict_future_games(w_matchups_features, predict_features, 'models/w_lr_model.pkl', 'models/w_lr_scaler.pkl')
+    w_predictions = predict_future_games(w_matchups_features, 'models/w_lr_model.pkl')
     w_only_prediction = w_predictions[['TeamID', 'OppTeamID', 'Side', 'Season', 'Loc', 'Pred']]
     w_only_prediction.to_csv("stored_csvs/WAllPredictions.csv", index=False)

@@ -1,7 +1,7 @@
 from src.data_loader import load_all_detailed_results, preprocess_games
 from src.metrics import calculate_advanced_metrics
 from src.ratings import build_rating_features
-from src.model import get_model, save_model
+from src.model import save_model_data
 from sklearn.model_selection import train_test_split
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import cross_val_score
@@ -86,14 +86,14 @@ def add_rating_features_to_matchups(matchups_expanded: pd.DataFrame, all_rating_
 def train_models(matchups):
     log_reg_features = [col for col in matchups.columns if ('Product' in col or col in ['Loc']) and 'Points' not in col]
 
-    w_lr_model, w_lr_scaler = train_lr(matchups[matchups['Side'] == 'Women'], log_reg_features)
     m_lr_model, m_lr_scaler = train_lr(matchups[matchups['Side'] == 'Men'], log_reg_features)
+    w_lr_model, w_lr_scaler = train_lr(matchups[matchups['Side'] == 'Women'], log_reg_features)
 
-    save_model(w_lr_model, "models/w_lr_model.pkl")
-    save_model(m_lr_model, "models/m_lr_model.pkl")
+    save_model_data(m_lr_model, log_reg_features, m_lr_scaler, "models/m_lr_model.pkl")
+    save_model_data(w_lr_model, log_reg_features, w_lr_scaler, "models/w_lr_model.pkl")
 
-    joblib.dump(w_lr_scaler, 'models/w_lr_scaler.pkl')
-    joblib.dump(m_lr_scaler, 'models/m_lr_scaler.pkl')
+    #joblib.dump(w_lr_scaler, 'models/w_lr_scaler.pkl')
+    #joblib.dump(m_lr_scaler, 'models/m_lr_scaler.pkl')
 
 def create_train_matchups(begin_train_year: int):
     detailed_results = load_all_detailed_results()

@@ -224,10 +224,14 @@ def build_comparison_df(oddstrader_matchups, teams, my_predictions):
     return matchups
 
 if __name__ == "__main__":
+    #TODO should this just be a merge instead of pull_home_whatever?
     teams = pd.read_csv("kaggle_data/men/MTeams.csv")
     my_predictions = pd.read_csv("stored_csvs/MAllPredictions.csv")
+    print(my_predictions)
     offering_dict = scrape_website("https://www.oddstrader.com/ncaa-college-basketball/?eid&g=game&m=money")
+    print(offering_dict)
     matchups = offering_dict_to_df(offering_dict)
+    print(matchups)
     kaggle_named = convert_oddstrader_team_names(matchups)
     final_display = build_comparison_df(kaggle_named, teams, my_predictions)
     #combined

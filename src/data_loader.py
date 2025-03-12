@@ -7,7 +7,7 @@ def load_game_data(filepath: str) -> pd.DataFrame:
 def preprocess_games(df: pd.DataFrame) -> pd.DataFrame:
     """Basic preprocessing for game kaggle_data."""
     df = df.dropna()  # Handle missing values
-    df['game_id'] = df.index  # Unique identifier for each game
+    #took out game_id = index line here
     return df
 
 def load_all_detailed_results() -> pd.DataFrame:
