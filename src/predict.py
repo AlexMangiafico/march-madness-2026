@@ -10,6 +10,13 @@ from itertools import combinations, permutations
 from typing import List
 import joblib
 
+def append_predictions_to_matchups(matchups: pd.DataFrame) -> pd.DataFrame:
+    '''matchups must have TeamID and OppTeamID cols among others'''
+    m_predictions = pd.read_csv("stored_csvs/MAllPredictions.csv")
+    w_predictions = pd.read_csv("stored_csvs/WAllPredictions.csv")
+    all_predictions = pd.concat([m_predictions, w_predictions], ignore_index=True)
+    matchups = matchups.merge(all_predictions, how = 'left', on = ['TeamID', 'OppTeamID', 'Loc', 'Side', 'Season'])
+    return matchups
 
 def predict_future_games(matchups: pd.DataFrame, model_path: str):
     """Predict outcomes of future games using trained model."""
@@ -37,7 +44,8 @@ def predict_future_games(matchups: pd.DataFrame, model_path: str):
 
 def side_year_possible_matchups(teams, year):
     team_list = teams[(teams['LastD1Season'] >= year) & (teams['FirstD1Season'] <= year)]['TeamID'].tolist()
-    unique_combos = list(combinations(team_list, 2))
+    #seems a little redundant but allows merges later which is much easier
+    unique_combos = list(permutations(team_list, 2))
     no_loc_matchups = pd.DataFrame(unique_combos, columns=['TeamID', 'OppTeamID'])
     no_loc_matchups['Season'] = year
     matchups_by_loc = []
@@ -91,3 +99,4 @@ if __name__ == "__main__":
     w_predictions = predict_future_games(w_matchups_features, 'models/w_lr_model.pkl')
     w_only_prediction = w_predictions[['TeamID', 'OppTeamID', 'Side', 'Season', 'Loc', 'Pred']]
     w_only_prediction.to_csv("stored_csvs/WAllPredictions.csv", index=False)
+    print(len(w_only_prediction))

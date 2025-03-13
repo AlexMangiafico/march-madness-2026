@@ -68,6 +68,7 @@ def scrape_website(url: str):
 
     # Close the browser
     driver.quit()
+    print('end of scrape')
     return offering_dict
 
 def offering_dict_to_df(offerings: dict):
@@ -164,15 +165,20 @@ def convert_oddstrader_team_names(matchups: pd.DataFrame):
     return matchups
 
 def pull_home_prediction(year: int, all_teams: pd.DataFrame, predictions, away_team: str, home_team: str, neutral_court = False):
+    print('top of pull')
+    print(home_team)
+    print(away_team)
     if home_team not in all_teams['TeamName'].values:
         print('no team found for ' + home_team)
         return None
     if away_team not in all_teams['TeamName'].values:
         print('no team found for ' + away_team)
         return None
+    print(home_team)
+    print(away_team)
     home_id = teams[teams['TeamName'] == home_team]['TeamID'].values[0]
     away_id = teams[teams['TeamName'] == away_team]['TeamID'].values[0]
-    #print(home_team, away_team, home_id, away_id)
+    print(home_team, away_team, home_id, away_id)
 
     if not neutral_court:
         if home_id < away_id:
@@ -185,6 +191,7 @@ def pull_home_prediction(year: int, all_teams: pd.DataFrame, predictions, away_t
         else:
             home_win_prob = 1 - predictions[(predictions['Season'] == year) & (predictions['TeamID'] == away_id) & (predictions['OppTeamID'] == home_id) & (predictions['Loc'] == 0)]['Pred'].values[0]
 
+    print(home_win_prob)
     away_win_prob = 1 - home_win_prob
     matchup_probs = {
     "home_team": home_team,
@@ -197,17 +204,18 @@ def pull_home_prediction(year: int, all_teams: pd.DataFrame, predictions, away_t
     #print(home_team, home_win_prob)
     #print(100/min(home_win_prob, away_win_prob) - 100)
 
+    print(home_win_prob)
     return home_win_prob
 
-def build_comparison_df(oddstrader_matchups, teams, my_predictions):
+def build_comparison_df(matchups, teams, my_predictions):
     matchups['AwayProbOffered'] = np.where(matchups['AwayOddsOffered'] < 0, matchups['AwayOddsOffered'] / (
             matchups['AwayOddsOffered'] - 100), 100 / (matchups['AwayOddsOffered'] + 100))
     matchups['HomeProbOffered'] = np.where(matchups['HomeOddsOffered'] < 0, matchups['HomeOddsOffered'] / (
             matchups['HomeOddsOffered'] - 100), 100 / (matchups['HomeOddsOffered'] + 100))
     matchups['MatchupString'] = matchups['AwayTeam'] + " at " + matchups['HomeTeam']
-
+    print(matchups)
     # home_prob = pull_home_prediction(2025, teams, my_predictions, away_team = 'Northwestern', home_team = 'Minnesota', neutral_court = True)
-
+    print('here')
     # kaggle_named['MyAwayWinProb'] = 1 - kaggle_named['HomeTeam'].apply(lambda x: pull_prediction(year=2025, all_teams=teams, predictions=my_predictions, home_team=x, away_team = kaggle_named['AwayTeam'], neutral_court=True))
     matchups['MyAwayWinProb'] = 1 - matchups.apply(
         lambda row: pull_home_prediction(
@@ -215,6 +223,7 @@ def build_comparison_df(oddstrader_matchups, teams, my_predictions):
             home_team=row['HomeTeam'], away_team=row['AwayTeam'],
             neutral_court=True
         ), axis=1)
+    print('there')
     matchups['MyHomeWinProb'] = 1 - matchups['MyAwayWinProb']
     matchups['AwayEdge'] = matchups['MyAwayWinProb'] - matchups['AwayProbOffered']
     matchups['HomeEdge'] = matchups['MyHomeWinProb'] - matchups['HomeProbOffered']
@@ -227,11 +236,10 @@ if __name__ == "__main__":
     #TODO should this just be a merge instead of pull_home_whatever?
     teams = pd.read_csv("kaggle_data/men/MTeams.csv")
     my_predictions = pd.read_csv("stored_csvs/MAllPredictions.csv")
-    print(my_predictions)
+    print('start')
     offering_dict = scrape_website("https://www.oddstrader.com/ncaa-college-basketball/?eid&g=game&m=money")
     print(offering_dict)
     matchups = offering_dict_to_df(offering_dict)
-    print(matchups)
     kaggle_named = convert_oddstrader_team_names(matchups)
     final_display = build_comparison_df(kaggle_named, teams, my_predictions)
     #combined
