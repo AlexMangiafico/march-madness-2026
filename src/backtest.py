@@ -10,13 +10,13 @@ import pandas as pd
 
 from typing import List
 
-def get_predicted_years() -> List[int]:
-    predictions = pd.read_csv('stored_csvs/MAllPredictions.csv')
+def get_predicted_years(model_type) -> List[int]:
+    predictions = pd.read_csv(f"stored_csvs/m_{model_type}_model_predictions.csv")
     predicted_years = predictions['Season'].unique()
     return (predicted_years)
 
-def find_test_tourney_games() -> pd.DataFrame:
-    years = get_predicted_years()
+def find_test_tourney_games(model_type) -> pd.DataFrame:
+    years = get_predicted_years(model_type)
 
     m_ncaa_compact = load_game_data("kaggle_data/men/tournament/MNCAATourneyCompactResults.csv")
     m_ncaa_compact['Tourney'] = 'NCAA'
@@ -54,15 +54,15 @@ def mse_by_tourney(predictions, true_col, prediction_col):
                 tourney_mse = find_mse(individual_tourney_games, 'Win', 'Pred')
                 print(side, eos_tourney, year, len(individual_tourney_games), tourney_mse)
 
-def backtest_predicted_years():
-    m_test_tourney_games, w_test_tourney_games = find_test_tourney_games()
+def backtest_predicted_years(model_type):
+    m_test_tourney_games, w_test_tourney_games = find_test_tourney_games(model_type)
     all_test_tourney_games = pd.concat([m_test_tourney_games, w_test_tourney_games], ignore_index=True)
     all_test_tourney_games = expand_on_wl_cols(all_test_tourney_games)
-    all_test_tourney_games = append_predictions_to_matchups(all_test_tourney_games)
+    all_test_tourney_games = append_predictions_to_matchups(all_test_tourney_games, model_type)
     all_mse = find_mse(all_test_tourney_games, 'Win', 'Pred')
     #Prints by tournament
     #mse_by_tourney(all_test_tourney_games, 'Win', 'Pred')
     print('All Tournaments: ', all_mse)
 
 if __name__ == "__main__":
-    backtest_predicted_years()
+    backtest_predicted_years('lr')

@@ -6,14 +6,16 @@ from src.train import add_rating_features_to_matchups
 
 from sklearn.preprocessing import StandardScaler
 import pandas as pd
+import os
+import glob
 from itertools import combinations, permutations
 from typing import List
 import joblib
 
-def append_predictions_to_matchups(matchups: pd.DataFrame) -> pd.DataFrame:
+def append_predictions_to_matchups(matchups: pd.DataFrame, model_type) -> pd.DataFrame:
     '''matchups must have TeamID and OppTeamID cols among others'''
-    m_predictions = pd.read_csv("stored_csvs/MAllPredictions.csv")
-    w_predictions = pd.read_csv("stored_csvs/WAllPredictions.csv")
+    m_predictions = pd.read_csv(f"stored_csvs/m_{model_type}_model_predictions.csv")
+    w_predictions = pd.read_csv(f"stored_csvs/w_{model_type}_model_predictions.csv")
     all_predictions = pd.concat([m_predictions, w_predictions], ignore_index=True)
     matchups = matchups.merge(all_predictions, how = 'left', on = ['TeamID', 'OppTeamID', 'Loc', 'Side', 'Season'])
     return matchups
@@ -85,14 +87,45 @@ def predict_all_possible_matchups(start_year, end_year, rating_metrics):
     m_matchups_features = add_rating_features_to_matchups(m_matchups, rating_metrics)
     w_matchups_features = add_rating_features_to_matchups(w_matchups, rating_metrics)
 
+    matchup_features = {
+        'm': m_matchups_features,
+        'w': w_matchups_features
+    }
+
+
+
     predict_features = [col for col in m_matchups_features.columns if ('Product' in col or col in ['Loc']) and 'Points' not in col]
 
-    m_predictions = predict_future_games(m_matchups_features,'models/m_lr_model.pkl')
-    m_only_prediction = m_predictions[['TeamID', 'OppTeamID', 'Side', 'Season', 'Loc', 'Pred']]
-    m_only_prediction.to_csv("stored_csvs/MAllPredictions.csv", index=False)
+    model_files = glob.glob("models/[mw]_*.pkl")
+
+    for model_file in model_files:
+        model_name = os.path.splitext(os.path.basename(model_file))[0]  # Extract model name without extension
+        prefix = model_name[0]  # Get 'm' or 'w' to determine which features to use
+
+        if prefix in matchup_features:  # Ensure it's a valid model prefix
+            predictions = predict_future_games(matchup_features[prefix], model_file)
+            predictions = predictions[['TeamID', 'OppTeamID', 'Side', 'Season', 'Loc', 'Pred']]
+
+            # Save to CSV with a name based on the model
+            predictions.to_csv(f"stored_csvs/{model_name}Predictions.csv", index=False)
+
+
+
+
+'''    # Loop through each model and generate/save predictions
+    for model_file in model_files:
+        model_name = os.path.splitext(os.path.basename(model_file))[0]  # Extract model name without extension
+        predictions = predict_future_games(m_matchups_features, model_file)
+        predictions = predictions[['TeamID', 'OppTeamID', 'Side', 'Season', 'Loc', 'Pred']]
+
+        # Save to CSV with a name based on the model
+        predictions.to_csv(f"stored_csvs/{model_name}Predictions.csv", index=False)
+
+
+
     w_predictions = predict_future_games(w_matchups_features, 'models/w_lr_model.pkl')
     w_only_prediction = w_predictions[['TeamID', 'OppTeamID', 'Side', 'Season', 'Loc', 'Pred']]
-    w_only_prediction.to_csv("stored_csvs/WAllPredictions.csv", index=False)
+    w_only_prediction.to_csv("stored_csvs/WAllPredictions.csv", index=False)'''
 
 if __name__ == "__main__":
     rating_metrics = ['Score', 'Possessions', 'FGPercent', 'FG3Percent', 'Att3Percent', 'FTPercent', 'ORPercent',

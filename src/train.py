@@ -4,6 +4,7 @@ from src.ratings import build_rating_features
 from src.model import save_model_data
 from sklearn.model_selection import train_test_split
 from sklearn.linear_model import LogisticRegression
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import cross_val_score
 from sklearn.preprocessing import StandardScaler
 
@@ -63,6 +64,24 @@ def train_lr(matchups, feature_cols: List[str], pred_col: str = 'Win'):
     print(f"Standard deviation: {np.std(cv_log_loss)}")
     return model, scaler
 
+def train_rf(matchups, feature_cols: List[str], pred_col: str = 'Win', n_estimators: int = 100, max_depth: int = None):
+    X = matchups[feature_cols]
+    y = matchups[pred_col]
+
+    scaler = StandardScaler()
+    X_scaled = scaler.fit_transform(X)
+
+    model = RandomForestClassifier(n_estimators=n_estimators, max_depth=max_depth, random_state=42)
+    model.fit(X_scaled, y)
+
+    cv_log_loss = cross_val_score(model, X_scaled, y, cv=5, scoring='neg_log_loss')
+    cv_log_loss = -cv_log_loss
+    print(f"Cross-validated log loss scores: {cv_log_loss}")
+    print(f"Mean log loss: {np.mean(cv_log_loss)}")
+    print(f"Standard deviation: {np.std(cv_log_loss)}")
+
+    return model, scaler
+
 def add_rating_features_to_matchups(matchups_expanded: pd.DataFrame, all_rating_features):
     m_ratings = pd.read_csv('stored_csvs/MStatRatings.csv')
     w_ratings = pd.read_csv('stored_csvs/WStatRatings.csv')
@@ -80,14 +99,21 @@ def add_rating_features_to_matchups(matchups_expanded: pd.DataFrame, all_rating_
     return matchups_features
 
 
-def train_models(matchups):
+def train_models(matchups, which_models):
     log_reg_features = [col for col in matchups.columns if ('Product' in col or col in ['Loc']) and 'Points' not in col]
+    rf_features = [col for col in matchups.columns if ('Product' in col or col in ['Loc']) and 'Points' not in col]
 
-    m_lr_model, m_lr_scaler = train_lr(matchups[matchups['Side'] == 'Men'], log_reg_features)
-    w_lr_model, w_lr_scaler = train_lr(matchups[matchups['Side'] == 'Women'], log_reg_features)
+    if 'lr' in which_models:
+        m_lr_model, m_lr_scaler = train_lr(matchups[matchups['Side'] == 'Men'], log_reg_features)
+        w_lr_model, w_lr_scaler = train_lr(matchups[matchups['Side'] == 'Women'], log_reg_features)
+        save_model_data(m_lr_model, log_reg_features, m_lr_scaler, "models/m_lr_model.pkl")
+        save_model_data(w_lr_model, log_reg_features, w_lr_scaler, "models/w_lr_model.pkl")
 
-    save_model_data(m_lr_model, log_reg_features, m_lr_scaler, "models/m_lr_model.pkl")
-    save_model_data(w_lr_model, log_reg_features, w_lr_scaler, "models/w_lr_model.pkl")
+    if 'rf' in which_models:
+        m_rf_model, m_rf_scaler = train_rf(matchups[matchups['Side'] == 'Men'], rf_features)
+        w_rf_model, w_rf_scaler = train_rf(matchups[matchups['Side'] == 'Women'], rf_features)
+        save_model_data(m_rf_model, rf_features, m_rf_scaler, "models/m_rf_model.pkl")
+        save_model_data(w_rf_model, rf_features, w_rf_scaler, "models/w_rf_model.pkl")
 
 
 def create_train_matchups(begin_train_year: int):
@@ -113,7 +139,7 @@ def main():
     all_train_matchups = create_train_matchups(begin_train_year = 2020)
     all_train_matchups_expanded = expand_on_wl_cols(all_train_matchups)
     matchups_features = add_rating_features_to_matchups(all_train_matchups_expanded, rating_metrics)
-    train_models(matchups_features)
+    train_models(matchups_features, ['lr'])
 
 
 if __name__ == "__main__":
