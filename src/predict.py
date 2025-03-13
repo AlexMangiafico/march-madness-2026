@@ -33,9 +33,7 @@ def predict_future_games(matchups: pd.DataFrame, model_path: str):
         scaler = StandardScaler()
 
     X_future_scaled = scaler.transform(X_future)
-    print('model', model)
     predictions = model.predict_proba(X_future_scaled)[:, 1]  # Probability of the positive class (Win)
-    print('predictions', predictions)
     matchups['Pred'] = predictions
     return matchups
 
@@ -80,12 +78,8 @@ def create_all_possible_matchups(years: range):
 
     return m_all_possible_matchups, w_all_possible_matchups
 
-if __name__ == "__main__":
-    rating_metrics = ['Score', 'Possessions', 'FGPercent', 'FG3Percent', 'Att3Percent', 'FTPercent', 'ORPercent',
-                      'AstPercent', 'PointsPerPoss', 'TOPerPoss', 'StlPerPoss', 'BlkPerPoss', 'PFPerPoss']
-    start_predict = 2021
-    end_predict = 2025
-    years_to_predict = range(start_predict, end_predict + 1)
+def predict_all_possible_matchups(start_year, end_year, rating_metrics):
+    years_to_predict = range(start_year, end_year + 1)
 
     m_matchups, w_matchups = create_all_possible_matchups(years_to_predict)
     m_matchups_features = add_rating_features_to_matchups(m_matchups, rating_metrics)
@@ -99,4 +93,10 @@ if __name__ == "__main__":
     w_predictions = predict_future_games(w_matchups_features, 'models/w_lr_model.pkl')
     w_only_prediction = w_predictions[['TeamID', 'OppTeamID', 'Side', 'Season', 'Loc', 'Pred']]
     w_only_prediction.to_csv("stored_csvs/WAllPredictions.csv", index=False)
-    print(len(w_only_prediction))
+
+if __name__ == "__main__":
+    rating_metrics = ['Score', 'Possessions', 'FGPercent', 'FG3Percent', 'Att3Percent', 'FTPercent', 'ORPercent',
+                      'AstPercent', 'PointsPerPoss', 'TOPerPoss', 'StlPerPoss', 'BlkPerPoss', 'PFPerPoss']
+    start_predict = 2021
+    end_predict = 2025
+    predict_all_possible_matchups(start_predict, end_predict, rating_metrics)

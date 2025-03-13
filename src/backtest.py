@@ -10,24 +10,6 @@ import pandas as pd
 
 from typing import List
 
-def backtest():
-    """Evaluate model performance on past end of season tournament games."""
-    df = load_game_data("data/test_games.csv")
-    df = preprocess_games(df)
-    df = calculate_advanced_metrics(df)
-
-    rating_metrics = ['TO_rate', 'ORB_rate', 'eFG%']
-    for metric in rating_metrics:
-        df = df.merge(calculate_team_ratings(df, metric), on='TeamID')
-
-    X, y = df[[f"{metric}_rating" for metric in rating_metrics]], df['Win']
-    model_data = load_model_data("models/basketball_model.pkl")
-    model = model_data["model"]
-
-    preds = model.predict(X)
-    accuracy = accuracy_score(y, preds)
-    print(f"Backtest Accuracy: {accuracy:.2f}")
-
 def get_predicted_years() -> List[int]:
     predictions = pd.read_csv('stored_csvs/MAllPredictions.csv')
     predicted_years = predictions['Season'].unique()
@@ -72,14 +54,15 @@ def mse_by_tourney(predictions, true_col, prediction_col):
                 tourney_mse = find_mse(individual_tourney_games, 'Win', 'Pred')
                 print(side, eos_tourney, year, len(individual_tourney_games), tourney_mse)
 
-if __name__ == "__main__":
+def backtest_predicted_years():
     m_test_tourney_games, w_test_tourney_games = find_test_tourney_games()
     all_test_tourney_games = pd.concat([m_test_tourney_games, w_test_tourney_games], ignore_index=True)
     all_test_tourney_games = expand_on_wl_cols(all_test_tourney_games)
-    #Kind of don't want twice as many rows here
-    #all_test_tourney_games = all_test_tourney_games[all_test_tourney_games['Win'] == 0].copy()
     all_test_tourney_games = append_predictions_to_matchups(all_test_tourney_games)
     all_mse = find_mse(all_test_tourney_games, 'Win', 'Pred')
-    print(all_mse)
-    mse_by_tourney(all_test_tourney_games, 'Win', 'Pred')
+    #Prints by tournament
+    #mse_by_tourney(all_test_tourney_games, 'Win', 'Pred')
+    print('All Tournaments: ', all_mse)
 
+if __name__ == "__main__":
+    backtest_predicted_years()

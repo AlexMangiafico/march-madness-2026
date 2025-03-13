@@ -40,13 +40,11 @@ def get_training_games_stats():
     detailed_results = preprocess_games(detailed_results)
 
     games_expanded_detailed = expand_on_wl_cols(detailed_results)
-
     games_expanded_detailed = calculate_advanced_metrics(games_expanded_detailed)
-
     return games_expanded_detailed
 
 
-def train_lr(matchups, feature_cols: List[str], pred_col: str = 'Win') -> LogisticRegression:
+def train_lr(matchups, feature_cols: List[str], pred_col: str = 'Win'):
     X = matchups[feature_cols]
     y = matchups[pred_col]
 
@@ -63,8 +61,7 @@ def train_lr(matchups, feature_cols: List[str], pred_col: str = 'Win') -> Logist
     print(f"Cross-validated log loss scores: {cv_log_loss}")
     print(f"Mean log loss: {np.mean(cv_log_loss)}")
     print(f"Standard deviation: {np.std(cv_log_loss)}")
-
-    return (model, scaler)
+    return model, scaler
 
 def add_rating_features_to_matchups(matchups_expanded: pd.DataFrame, all_rating_features):
     m_ratings = pd.read_csv('stored_csvs/MStatRatings.csv')
@@ -92,8 +89,6 @@ def train_models(matchups):
     save_model_data(m_lr_model, log_reg_features, m_lr_scaler, "models/m_lr_model.pkl")
     save_model_data(w_lr_model, log_reg_features, w_lr_scaler, "models/w_lr_model.pkl")
 
-    #joblib.dump(w_lr_scaler, 'models/w_lr_scaler.pkl')
-    #joblib.dump(m_lr_scaler, 'models/m_lr_scaler.pkl')
 
 def create_train_matchups(begin_train_year: int):
     detailed_results = load_all_detailed_results()
@@ -104,8 +99,9 @@ def create_train_matchups(begin_train_year: int):
     return matchups
 
 
-if __name__ == "__main__":
-    # TODO General ideas: include other features like coach experience, conference stats
+
+
+def main():
     training_games = get_training_games_stats()
     rating_metrics = ['Score', 'Possessions', 'FGPercent', 'FG3Percent', 'Att3Percent', 'FTPercent', 'ORPercent',
                       'AstPercent', 'PointsPerPoss', 'TOPerPoss', 'StlPerPoss', 'BlkPerPoss', 'PFPerPoss']
@@ -113,10 +109,12 @@ if __name__ == "__main__":
     #Saves ratings to csvs ~12 minutes
     #build_rating_features(training_games, rating_metrics)
 
-    #TODO find the best year to start
-    #TODO do we delete LLoc eventually?
-    all_train_matchups = create_train_matchups(begin_train_year = 2020)
 
+    all_train_matchups = create_train_matchups(begin_train_year = 2020)
     all_train_matchups_expanded = expand_on_wl_cols(all_train_matchups)
     matchups_features = add_rating_features_to_matchups(all_train_matchups_expanded, rating_metrics)
     train_models(matchups_features)
+
+
+if __name__ == "__main__":
+    main()
