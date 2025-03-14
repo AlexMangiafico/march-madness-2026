@@ -25,11 +25,11 @@ if __name__ == "__main__":
 
 
     #Produce Prediction csvs
-    src.predict.predict_all_possible_matchups(start_predict, end_predict, rating_metrics)
+    #src.predict.predict_all_possible_matchups(start_predict, end_predict, rating_metrics)
 
 
 
     #src.oddstrader_comparison.main()
 
     #Backtest
-    src.backtest.backtest_predicted_years(['lr'])
+    #src.backtest.backtest_predicted_years(['lr'])

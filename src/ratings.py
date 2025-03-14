@@ -1,55 +1,16 @@
 import pandas as pd
 from typing import List, Dict
 
-# Function to calculate the offensive and defensive rating adjustments
-def calculate_team_ratings(games_expanded, creation_ratings, prevention_ratings, metric, metric_average, iterations=10, k=.01):
-    for _ in range(iterations):
-        #print(defensive_ratings[1101])
-        #Manual injury updates?
-        #TODO can also probably produce error metrics here to generate distributions for each of these stats where we could do monte carlo to simulate a game enough to know the winner
-        for _, game in games_expanded.iterrows():
-            team = game['TeamID']
-            opponent = game['OppTeamID']
 
-            # Calculate expected value of metric for both teams
-            #team's expected points is a combination of how good they are at creating points and how bad the opponent is at preventing points
-            expected_team_creation = creation_ratings[team] * (prevention_ratings[opponent] / metric_average)
-            expected_opponent_creation = creation_ratings[opponent] * (prevention_ratings[team] / metric_average)
-
-            actual_team_metric = game[metric]
-            actual_opponent_metric = game['Opp' + metric]
-
-            team_rating_adjustment = 0
-            opponent_rating_adjustment = 0
-
-            if actual_team_metric is not None:
-                team_rating_adjustment = k * (actual_team_metric - expected_team_creation)
-            if actual_opponent_metric is not None:
-                opponent_rating_adjustment = k * (actual_opponent_metric - expected_opponent_creation)
-
-            creation_ratings[team] += team_rating_adjustment
-            prevention_ratings[team] += opponent_rating_adjustment
-            creation_ratings[opponent] += opponent_rating_adjustment
-            prevention_ratings[opponent] += team_rating_adjustment
-
-    # Convert to DataFrame
-    team_ratings = pd.DataFrame({
-        'TeamID': list(creation_ratings.keys()),
-        metric + 'CreationRating': list(creation_ratings.values()),
-        metric + 'PreventionRating': list(prevention_ratings.values())
-    })
-
-    return team_ratings
-
-
-def calculate_team_ratings_vectorized(games_expanded, creation_ratings, prevention_ratings, metric, metric_average, iterations=10, k=0.01):
+def calculate_team_ratings(games_expanded, creation_ratings, prevention_ratings, metric, metric_average, iterations=10, k=0.01):
     # TODO can also probably produce error metrics here to generate distributions for each of these stats where we could do monte carlo to simulate a game enough to know the winner
     # TODO some way of tracking if we've iterated enough for things to stabilize, some kind of max adj, probably just save the whole frame as prev or something
     # Convert dictionaries to Pandas Series for vectorized operations
     creation_ratings = pd.Series(creation_ratings)
     prevention_ratings = pd.Series(prevention_ratings)
 
-    for _ in range(iterations):
+    max_adjust_percent = 1
+    while max_adjust_percent > .001:
         teams = games_expanded['TeamID']
         opponents = games_expanded['OppTeamID']
 
@@ -60,8 +21,11 @@ def calculate_team_ratings_vectorized(games_expanded, creation_ratings, preventi
         actual_team_metric = games_expanded[metric]
         actual_opponent_metric = games_expanded['Opp' + metric]
 
-        team_performance_adjustments = k * (actual_team_metric - expected_team_creation)
-        opponent_performance_adjustments = k * (actual_opponent_metric - expected_opponent_creation)
+        #Weights increase linearly from .5 to 1 over the course of the season?
+        day_weights = k * games_expanded['DayNum']/268+.5
+
+        team_performance_adjustments = day_weights * (actual_team_metric - expected_team_creation)
+        opponent_performance_adjustments = day_weights * (actual_opponent_metric - expected_opponent_creation)
 
 
         # Aggregate adjustments per team
@@ -70,15 +34,22 @@ def calculate_team_ratings_vectorized(games_expanded, creation_ratings, preventi
         opponent_creation_adjustments = pd.DataFrame({'TeamID': opponents, 'Adj': opponent_performance_adjustments}).groupby('TeamID')['Adj'].sum()
         opponent_prevention_adjustments = pd.DataFrame({'TeamID': opponents, 'Adj': team_performance_adjustments}).groupby('TeamID')['Adj'].sum()
 
-
-        #if metric == 'StlPerPoss':
-            #print(team_adjustments)
-            #print(opponent_adjustments)
         # Apply adjustments using .add() with fill_value=0
         creation_ratings = creation_ratings.add(team_creation_adjustments, fill_value=0)
         prevention_ratings = prevention_ratings.add(opponent_prevention_adjustments, fill_value=0)
         creation_ratings = creation_ratings.add(opponent_creation_adjustments, fill_value=0)
         prevention_ratings = prevention_ratings.add(team_prevention_adjustments, fill_value=0)
+
+        max_adj = max(
+            team_creation_adjustments.abs().max(),
+            team_prevention_adjustments.abs().max(),
+            opponent_creation_adjustments.abs().max(),
+            opponent_prevention_adjustments.abs().max()
+        )
+        max_adjust_percent = max_adj/metric_average
+        #print('max adj', max_adj/metric_average)
+
+
 
     # Convert back to DataFrame
     team_ratings = pd.DataFrame({
@@ -94,7 +65,6 @@ def calculate_team_ratings_vectorized(games_expanded, creation_ratings, preventi
 def build_rating_features(games: pd.DataFrame, all_rating_metrics: List[str]):
     all_seasons_men_team_ratings = []
     all_seasons_women_team_ratings = []
-
     for side in ['Men', 'Women']:
         side_games = games[games['Side'] == side].copy()
         seasons = side_games['Season'].unique()
