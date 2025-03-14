@@ -13,6 +13,9 @@ import pandas as pd
 import numpy as np
 from typing import List, Dict
 import joblib
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import Dense, Input
+from tensorflow.keras.optimizers import Adam
 
 def expand_on_wl_cols(df_to_expand: pd.DataFrame) -> pd.DataFrame:
     df_to_expand['WLoc'] = df_to_expand['WLoc'].apply(lambda x: 1 if x == 'H' else (-1 if x == 'A' else 0))
@@ -82,6 +85,37 @@ def train_rf(matchups, feature_cols: List[str], pred_col: str = 'Win', n_estimat
 
     return model, scaler
 
+
+def train_nn(matchups, feature_cols: List[str], pred_col: str = 'Win'):
+    X = matchups[feature_cols]
+    y = matchups[pred_col]
+
+    scaler = StandardScaler()
+    X_scaled = scaler.fit_transform(X)
+
+    X_train, X_test, y_train, y_test = train_test_split(X_scaled, y, test_size=0.2, random_state=42)
+
+    model = Sequential([
+        Input(shape=(X_train.shape[1],)),
+        Dense(18, activation='relu'),
+        Dense(10, activation='relu'),
+        Dense(1, activation='sigmoid')  # Single neuron for binary classification
+    ])
+
+    model.compile(optimizer=Adam(learning_rate=0.0001),
+                  loss='binary_crossentropy',
+                  metrics=['accuracy'])
+
+    history = model.fit(X_train, y_train, epochs=10, batch_size=32, validation_split=0.2, verbose=0)
+
+    test_loss, test_accuracy = model.evaluate(X_test, y_test)
+    print(f"Test Accuracy: {test_accuracy:.2f}")
+    print(f"Test Loss: {test_loss:.2f}")
+
+    return model, scaler
+
+
+
 def add_rating_features_to_matchups(matchups_expanded: pd.DataFrame, all_rating_features):
     m_ratings = pd.read_csv('stored_csvs/MStatRatings.csv')
     w_ratings = pd.read_csv('stored_csvs/WStatRatings.csv')
@@ -100,20 +134,18 @@ def add_rating_features_to_matchups(matchups_expanded: pd.DataFrame, all_rating_
 
 
 def train_models(matchups, which_models):
-    log_reg_features = [col for col in matchups.columns if ('Product' in col or col in ['Loc']) and 'Points' not in col]
-    rf_features = [col for col in matchups.columns if ('Product' in col or col in ['Loc']) and 'Points' not in col]
+    feature_cols = [col for col in matchups.columns if ('Product' in col or col in ['Loc']) and 'Points' not in col]
+    model_funcs = {'lr': train_lr, 'rf': train_rf, 'nn': train_nn}
 
-    if 'lr' in which_models:
-        m_lr_model, m_lr_scaler = train_lr(matchups[matchups['Side'] == 'Men'], log_reg_features)
-        w_lr_model, w_lr_scaler = train_lr(matchups[matchups['Side'] == 'Women'], log_reg_features)
-        save_model_data(m_lr_model, log_reg_features, m_lr_scaler, "models/m_lr_model.pkl")
-        save_model_data(w_lr_model, log_reg_features, w_lr_scaler, "models/w_lr_model.pkl")
-
-    if 'rf' in which_models:
-        m_rf_model, m_rf_scaler = train_rf(matchups[matchups['Side'] == 'Men'], rf_features)
-        w_rf_model, w_rf_scaler = train_rf(matchups[matchups['Side'] == 'Women'], rf_features)
-        save_model_data(m_rf_model, rf_features, m_rf_scaler, "models/m_rf_model.pkl")
-        save_model_data(w_rf_model, rf_features, w_rf_scaler, "models/w_rf_model.pkl")
+    for model_type in which_models:
+        train_func = model_funcs.get(model_type)
+        if train_func:
+            for side in ['Men', 'Women']:
+                subset = matchups[matchups['Side'] == side]
+                model, scaler = train_func(subset, feature_cols)
+                save_model_data(model, feature_cols, scaler, f"models/{side[0].lower()}_{model_type}_model.pkl")
+        else:
+            print('No function found to train ' + str(train_func))
 
 
 def create_train_matchups(begin_train_year: int):

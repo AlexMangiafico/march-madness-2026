@@ -54,15 +54,20 @@ def mse_by_tourney(predictions, true_col, prediction_col):
                 tourney_mse = find_mse(individual_tourney_games, 'Win', 'Pred')
                 print(side, eos_tourney, year, len(individual_tourney_games), tourney_mse)
 
-def backtest_predicted_years(model_type):
-    m_test_tourney_games, w_test_tourney_games = find_test_tourney_games(model_type)
-    all_test_tourney_games = pd.concat([m_test_tourney_games, w_test_tourney_games], ignore_index=True)
-    all_test_tourney_games = expand_on_wl_cols(all_test_tourney_games)
-    all_test_tourney_games = append_predictions_to_matchups(all_test_tourney_games, model_type)
-    all_mse = find_mse(all_test_tourney_games, 'Win', 'Pred')
-    #Prints by tournament
-    #mse_by_tourney(all_test_tourney_games, 'Win', 'Pred')
-    print('All Tournaments: ', all_mse)
+def backtest_predicted_years(model_types):
+    if not model_types:
+        print('Input at least one model type to backtest')
+        pass
+    for model_type in model_types:
+        print('backtesting ' + model_type)
+        m_test_tourney_games, w_test_tourney_games = find_test_tourney_games(model_type)
+        all_test_tourney_games = pd.concat([m_test_tourney_games, w_test_tourney_games], ignore_index=True)
+        all_test_tourney_games = expand_on_wl_cols(all_test_tourney_games)
+        all_test_tourney_games = append_predictions_to_matchups(all_test_tourney_games, model_type)
+        all_mse = find_mse(all_test_tourney_games, 'Win', 'Pred')
+        #Prints by tournament
+        #mse_by_tourney(all_test_tourney_games, 'Win', 'Pred')
+        print('All Tournaments MSE: ', all_mse)
 
 if __name__ == "__main__":
-    backtest_predicted_years('lr')
+    backtest_predicted_years(['lr'])

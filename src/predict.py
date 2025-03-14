@@ -35,7 +35,11 @@ def predict_future_games(matchups: pd.DataFrame, model_path: str):
         scaler = StandardScaler()
 
     X_future_scaled = scaler.transform(X_future)
-    predictions = model.predict_proba(X_future_scaled)[:, 1]  # Probability of the positive class (Win)
+
+    if 'nn' in model_path:
+        predictions = model.predict(X_future_scaled)  # Probability of the positive class (Win)
+    else:
+        predictions = model.predict_proba(X_future_scaled)[:, 1]  # Probability of the positive class (Win)
     matchups['Pred'] = predictions
     return matchups
 
@@ -107,25 +111,10 @@ def predict_all_possible_matchups(start_year, end_year, rating_metrics):
             predictions = predictions[['TeamID', 'OppTeamID', 'Side', 'Season', 'Loc', 'Pred']]
 
             # Save to CSV with a name based on the model
-            predictions.to_csv(f"stored_csvs/{model_name}Predictions.csv", index=False)
+            predictions.to_csv(f"stored_csvs/{model_name}_predictions.csv", index=False)
 
 
 
-
-'''    # Loop through each model and generate/save predictions
-    for model_file in model_files:
-        model_name = os.path.splitext(os.path.basename(model_file))[0]  # Extract model name without extension
-        predictions = predict_future_games(m_matchups_features, model_file)
-        predictions = predictions[['TeamID', 'OppTeamID', 'Side', 'Season', 'Loc', 'Pred']]
-
-        # Save to CSV with a name based on the model
-        predictions.to_csv(f"stored_csvs/{model_name}Predictions.csv", index=False)
-
-
-
-    w_predictions = predict_future_games(w_matchups_features, 'models/w_lr_model.pkl')
-    w_only_prediction = w_predictions[['TeamID', 'OppTeamID', 'Side', 'Season', 'Loc', 'Pred']]
-    w_only_prediction.to_csv("stored_csvs/WAllPredictions.csv", index=False)'''
 
 if __name__ == "__main__":
     rating_metrics = ['Score', 'Possessions', 'FGPercent', 'FG3Percent', 'Att3Percent', 'FTPercent', 'ORPercent',

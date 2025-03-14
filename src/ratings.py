@@ -3,14 +3,10 @@ from typing import List, Dict
 
 # Function to calculate the offensive and defensive rating adjustments
 def calculate_team_ratings(games_expanded, creation_ratings, prevention_ratings, metric, metric_average, iterations=10, k=.01):
-    # TODO Really we should hold out the games one at a time to get ratings for the whole college basketball landscape without that game, then predict the score of the game based on those...
-    # TODO can also probably produce error metrics here to generate distributions for each of these stats where we could do monte carlo to simulate a game enough to know the winner
-    # TODO some way of tracking if we've iterated enough for things to stabilize, some kind of max adj, probably just save the whole frame as prev or something
     for _ in range(iterations):
         #print(defensive_ratings[1101])
         #Manual injury updates?
         #TODO can also probably produce error metrics here to generate distributions for each of these stats where we could do monte carlo to simulate a game enough to know the winner
-        #TODO some way of tracking if we've iterated enough for things to stabilize, some kind of max adj, probably just save the whole frame as prev or something
         for _, game in games_expanded.iterrows():
             team = game['TeamID']
             opponent = game['OppTeamID']
@@ -45,6 +41,56 @@ def calculate_team_ratings(games_expanded, creation_ratings, prevention_ratings,
 
     return team_ratings
 
+
+def calculate_team_ratings_vectorized(games_expanded, creation_ratings, prevention_ratings, metric, metric_average, iterations=10, k=0.01):
+    # TODO can also probably produce error metrics here to generate distributions for each of these stats where we could do monte carlo to simulate a game enough to know the winner
+    # TODO some way of tracking if we've iterated enough for things to stabilize, some kind of max adj, probably just save the whole frame as prev or something
+    # Convert dictionaries to Pandas Series for vectorized operations
+    creation_ratings = pd.Series(creation_ratings)
+    prevention_ratings = pd.Series(prevention_ratings)
+
+    for _ in range(iterations):
+        teams = games_expanded['TeamID']
+        opponents = games_expanded['OppTeamID']
+
+        # Use .loc[] to index series instead of dictionaries
+        expected_team_creation = creation_ratings.loc[teams].values * (prevention_ratings.loc[opponents].values / metric_average)
+        expected_opponent_creation = creation_ratings.loc[opponents].values * (prevention_ratings.loc[teams].values / metric_average)
+
+        actual_team_metric = games_expanded[metric]
+        actual_opponent_metric = games_expanded['Opp' + metric]
+
+        team_performance_adjustments = k * (actual_team_metric - expected_team_creation)
+        opponent_performance_adjustments = k * (actual_opponent_metric - expected_opponent_creation)
+
+
+        # Aggregate adjustments per team
+        team_creation_adjustments = pd.DataFrame({'TeamID': teams, 'Adj': team_performance_adjustments}).groupby('TeamID')['Adj'].sum()
+        team_prevention_adjustments = pd.DataFrame({'TeamID': teams, 'Adj': opponent_performance_adjustments}).groupby('TeamID')['Adj'].sum()
+        opponent_creation_adjustments = pd.DataFrame({'TeamID': opponents, 'Adj': opponent_performance_adjustments}).groupby('TeamID')['Adj'].sum()
+        opponent_prevention_adjustments = pd.DataFrame({'TeamID': opponents, 'Adj': team_performance_adjustments}).groupby('TeamID')['Adj'].sum()
+
+
+        #if metric == 'StlPerPoss':
+            #print(team_adjustments)
+            #print(opponent_adjustments)
+        # Apply adjustments using .add() with fill_value=0
+        creation_ratings = creation_ratings.add(team_creation_adjustments, fill_value=0)
+        prevention_ratings = prevention_ratings.add(opponent_prevention_adjustments, fill_value=0)
+        creation_ratings = creation_ratings.add(opponent_creation_adjustments, fill_value=0)
+        prevention_ratings = prevention_ratings.add(team_prevention_adjustments, fill_value=0)
+
+    # Convert back to DataFrame
+    team_ratings = pd.DataFrame({
+        'TeamID': creation_ratings.index,
+        metric + 'CreationRating': creation_ratings.values,
+        metric + 'PreventionRating': prevention_ratings.values
+    })
+
+    return team_ratings
+
+
+
 def build_rating_features(games: pd.DataFrame, all_rating_metrics: List[str]):
     all_seasons_men_team_ratings = []
     all_seasons_women_team_ratings = []
@@ -57,11 +103,11 @@ def build_rating_features(games: pd.DataFrame, all_rating_metrics: List[str]):
             all_metrics = None
             for m in all_rating_metrics:
 
-                print('Side', side, 'Running Season', y, 'Metric', m)
+                #print('Side', side, 'Running Season', y, 'Metric', m)
                 year_teams = year_games['TeamID'].unique()
 
                 metric_average = year_games[m].mean()
-                print(metric_average)
+                #print(metric_average)
 
                 creation_ratings = {team: metric_average for team in year_teams}  # Starting offensive rating of 100 for all teams
                 prevention_ratings = {team: metric_average for team in year_teams}  # Starting defensive rating of 100 for all teams
