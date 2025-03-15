@@ -22,7 +22,9 @@ def calculate_team_ratings(games_expanded, creation_ratings, prevention_ratings,
         actual_opponent_metric = games_expanded['Opp' + metric]
 
         #Weights increase linearly from .5 to 1 over the course of the season?
-        day_weights = k * games_expanded['DayNum']/268+.5
+        day_weights = k * (games_expanded['DayNum']/268+.5)
+        #day_weights = k
+        #print(day_weights)
 
         team_performance_adjustments = day_weights * (actual_team_metric - expected_team_creation)
         opponent_performance_adjustments = day_weights * (actual_opponent_metric - expected_opponent_creation)

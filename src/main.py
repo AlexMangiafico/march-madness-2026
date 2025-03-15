@@ -14,14 +14,14 @@ if __name__ == "__main__":
 
     #Produce Rating csvs (second line takes ~12 minutes because it goes back to 1985 for men just in case)
     training_games = src.train.get_training_games_stats()
-    src.ratings.build_rating_features(training_games, rating_metrics)
+    #src.ratings.build_rating_features(training_games, rating_metrics)
 
 
     #Train models
     training_matchups = training_games[['Season', 'Side', 'TeamID', 'OppTeamID', 'Loc', 'OppLoc', 'Win']].copy()
     training_matchups = training_matchups[training_matchups['Season'] >= begin_train_year]
     matchups_features = src.train.add_rating_features_to_matchups(training_matchups, rating_metrics)
-    src.train.train_models(matchups_features, ['lr'])
+    #src.train.train_models(matchups_features, ['lr', 'rf', 'nn'])
 
 
     #Produce Prediction csvs
@@ -32,4 +32,10 @@ if __name__ == "__main__":
     #src.oddstrader_comparison.main()
 
     #Backtest
-    #src.backtest.backtest_predicted_years(['lr'])
+    #src.backtest.backtest_predicted_years(['lr', 'rf', 'nn'])
+
+    import xgboost as xgb
+    #import numpy
+
+
+    #print(numpy.__version__)
