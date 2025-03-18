@@ -16,9 +16,14 @@ def get_seeds_slots(year, side):
 
     return seeds[seeds['Season'] == year].copy(), slots[slots['Season'] == year].copy()
 
+def convert_to_probabilities(count_dict):
+    prob_dict = {}
+    for key, value_counts in count_dict.items():
+        total = sum(value_counts.values())  # Total occurrences for this key
+        prob_dict[key] = {val: count / total for val, count in value_counts.items()}
+    return prob_dict
 
 def simulate_single_tourney(seeds, slots):
-
     decided =  seeds.set_index('Seed')['TeamID'].to_dict()
     undecided = slots.copy()
 
@@ -46,18 +51,11 @@ def simulate_bracket(year, side, num_simulations):
             compiled_simulated_results[key][value] += 1  # Increment count for value occurrence
 
     advancement_probs = convert_to_probabilities(compiled_simulated_results)
-
+    print(advancement_probs)
     with open(f"simulated_tournaments/{side[0]}_{year}_{num_simulations}.json", "w") as file:
         json.dump(advancement_probs, file)
 
     #return advancement_probs
-
-def convert_to_probabilities(count_dict):
-    prob_dict = {}
-    for key, value_counts in count_dict.items():
-        total = sum(value_counts.values())  # Total occurrences for this key
-        prob_dict[key] = {val: count / total for val, count in value_counts.items()}
-    return prob_dict
 
 if __name__ == "__main__":
     year = 2024

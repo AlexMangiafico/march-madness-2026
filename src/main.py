@@ -1,4 +1,4 @@
-import src.train, src.predict, src.oddstrader_comparison, src.backtest, src.ratings, src.simulate
+import src.train, src.predict, src.oddstrader_comparison, src.backtest, src.ratings, src.simulate, src.visualize
 
 
 if __name__ == "__main__":
