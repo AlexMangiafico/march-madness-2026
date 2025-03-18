@@ -28,7 +28,7 @@ def scrape_website(url: str):
     try:
 
         # Wait for the game rows to be available (Adjust the selector as needed)
-        WebDriverWait(driver, 30).until(EC.presence_of_element_located((By.CSS_SELECTOR, "tr[data-cy='participant-row']")))
+        WebDriverWait(driver, 10).until(EC.presence_of_element_located((By.CSS_SELECTOR, "tr[data-cy='participant-row']")))
         # Find all the rows that contain matchups and betting lines
         game_rows = driver.find_elements(By.CSS_SELECTOR, "tr[data-cy='participant-row']")
         # Check if we found the rows
@@ -169,8 +169,8 @@ def pull_home_prediction(year: int, all_teams: pd.DataFrame, predictions, away_t
         print('no team found for ' + away_team)
         return None
 
-    home_id = teams[teams['TeamName'] == home_team]['TeamID'].values[0]
-    away_id = teams[teams['TeamName'] == away_team]['TeamID'].values[0]
+    home_id = all_teams[all_teams['TeamName'] == home_team]['TeamID'].values[0]
+    away_id = all_teams[all_teams['TeamName'] == away_team]['TeamID'].values[0]
     #print(home_team, away_team, home_id, away_id)
 
     if not neutral_court:
@@ -230,6 +230,7 @@ def main():
     teams = pd.read_csv("kaggle_data/men/MTeams.csv")
     my_predictions = pd.read_csv("stored_csvs/m_lr_model_predictions.csv")
     offering_dict = scrape_website("https://www.oddstrader.com/ncaa-college-basketball/?eid&g=game&m=money")
+
     matchups = offering_dict_to_df(offering_dict)
     kaggle_named = convert_oddstrader_team_names(matchups)
     final_display = build_comparison_df(kaggle_named, teams, my_predictions)

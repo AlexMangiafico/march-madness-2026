@@ -115,7 +115,6 @@ def predict_all_possible_matchups(start_year, end_year, rating_metrics):
 
 
 
-
 if __name__ == "__main__":
     rating_metrics = ['Score', 'Possessions', 'FGPercent', 'FG3Percent', 'Att3Percent', 'FTPercent', 'ORPercent',
                       'AstPercent', 'PointsPerPoss', 'TOPerPoss', 'StlPerPoss', 'BlkPerPoss', 'PFPerPoss']

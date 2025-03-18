@@ -98,8 +98,15 @@ def simulate_proba(year, side, model_type):
         decided.update(new_decided)
         undecided = undecided[~undecided['Slot'].isin(new_decided)].copy()
 
+        team_names = pd.read_csv('kaggle_data/men/MTeams.csv')
+        id_to_name = dict(zip(team_names['TeamID'], team_names['TeamName']))
+        team_name_prob_dict = {}
+        for slot, team_probs in decided.items():
+            team_name_prob_dict[slot] = {id_to_name.get(int(team_id), int(team_id)): prob for team_id, prob in
+                                         team_probs.items()}
+
         with open(f"simulated_tournaments/{side[0]}_{year}_{model_type}_proba.json", "w") as file:
-            json.dump(decided, file)
+            json.dump(team_name_prob_dict, file)
 
 
 if __name__ == "__main__":

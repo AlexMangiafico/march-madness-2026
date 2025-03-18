@@ -24,11 +24,13 @@ if __name__ == "__main__":
     #src.train.train_models(matchups_features, ['lr', 'rf', 'nn'])
 
     #src.predict.predict_all_possible_matchups(start_predict, end_predict, rating_metrics)
-    #src.oddstrader_comparison.main()
+    src.oddstrader_comparison.main()
     #src.backtest.backtest_predicted_years(['lr', 'rf', 'nn'])
 
     year = 2025
     side = 'Men'
     #num_simulations = 3
-    src.simulate.simulate_proba(year, side, 'lr')
-    src.visualize.display_bracket_probs(year, side, 'lr')
+    #src.simulate.simulate_proba(year, side, 'lr')
+    #src.visualize.advancement_heatmap(year, side, 'lr')
+    #src.visualize.tree_diagram(year, side, 'lr')
+
