@@ -57,12 +57,59 @@ def simulate_bracket(year, side, num_simulations):
 
     #return advancement_probs
 
+
+def predict_matchup_proba(team_probs, opp_probs, year, predictions):
+    slot_probs = {}
+
+    for team, appearance1 in team_probs.items():
+        for opp_team, appearance2 in opp_probs.items():
+
+            team_win_prob = predictions[(predictions['Season'] == year) & (predictions['TeamID'] == team) & (predictions['OppTeamID'] == opp_team) & (predictions['Loc'] == 0)]['Pred'].iloc[0]
+
+            win_prob = appearance1 * appearance2 * team_win_prob
+            slot_probs[team] = slot_probs.get(team, 0) + win_prob
+            slot_probs[opp_team] = slot_probs.get(opp_team, 0) + (appearance1 * appearance2 * (1 - team_win_prob))
+    return slot_probs
+
+def simulate_proba(year, side, model_type):
+    predictions = pd.read_csv(f"stored_csvs/{side[0].lower()}_{model_type}_model_predictions.csv")
+    seeds, slots = get_seeds_slots(year, side)
+    slots['Loc'] = 0
+    slots['Side'] = side
+
+    decided = seeds.set_index('Seed')['TeamID'].apply(lambda x: {x: 1.0}).to_dict()
+    undecided = slots.copy()
+    while len(undecided) > 0:
+        undecided['TeamProbs'] = undecided['StrongSeed'].map(decided)
+        undecided['OppTeamProbs'] = undecided['WeakSeed'].map(decided)
+
+        new_decided = {}
+
+        for _, row in undecided.iterrows():
+            slot = row['Slot']
+            team_probs = row['TeamProbs']
+            opp_probs = row['OppTeamProbs']
+
+            if not isinstance(team_probs, dict) or not isinstance(opp_probs, dict):
+                continue  # Skip if missing probabilities
+
+            new_decided[slot] = predict_matchup_proba(team_probs, opp_probs, year, predictions)
+
+        decided.update(new_decided)
+        undecided = undecided[~undecided['Slot'].isin(new_decided)].copy()
+
+        with open(f"simulated_tournaments/{side[0]}_{year}_{model_type}_proba.json", "w") as file:
+            json.dump(decided, file)
+
+
 if __name__ == "__main__":
     year = 2024
     side = 'Men'
     num_simulations = 3
-    simulate_bracket(year, side, num_simulations)
+    #simulate_bracket(year, side, num_simulations)
     # for key, probs in advancement_probs.items():
     #     print(f"{key}: {dict(probs)}")
+
+    simulate_proba(year, side, 'lr')
 
 

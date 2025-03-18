@@ -27,8 +27,8 @@ if __name__ == "__main__":
     #src.oddstrader_comparison.main()
     #src.backtest.backtest_predicted_years(['lr', 'rf', 'nn'])
 
-    year = 2024
+    year = 2025
     side = 'Men'
-    num_simulations = 3
-    #occurrences = src.simulate.simulate_bracket(year, side, num_simulations)
-    src.visualize.display_simulated_probs(year, side, num_simulations)
+    #num_simulations = 3
+    src.simulate.simulate_proba(year, side, 'lr')
+    src.visualize.display_bracket_probs(year, side, 'lr')

@@ -3,12 +3,21 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 import json
 
-def display_simulated_probs(year, side, num_simulations):
-    with open(f"simulated_tournaments/{side[0]}_{year}_{num_simulations}.json", "r") as file:
+def display_bracket_probs(year, side, model_type):
+
+    with open(f"simulated_tournaments/{side[0]}_{year}_{model_type}_proba.json", "r") as file:
         slot_probabilities = json.load(file)
 
+    team_names = pd.read_csv('kaggle_data/men/MTeams.csv')
+    id_to_name = dict(zip(team_names['TeamID'], team_names['TeamName']))
+    team_name_prob_dict = {}
+    for slot, team_probs in slot_probabilities.items():
+        print(slot, team_probs)
+        team_name_prob_dict[slot] = {id_to_name.get(int(team_id), int(team_id)): prob for team_id, prob in team_probs.items()}
+        #print((team_id, prob for team_id, prob in team_probs.items()))
+    print(id_to_name.get('1173', '1173'))
     filtered_probabilities = {
-        key: value for key, value in slot_probabilities.items() if not key[-1] in {'a', 'b'}
+        key: value for key, value in team_name_prob_dict.items() if not key[-1] in {'a', 'b'}
     }
 
     formatted_probabilities = {
@@ -25,7 +34,6 @@ def display_simulated_probs(year, side, num_simulations):
         "R2W2": {"Team B": 0.6, "Team E": 0.4},
     }
     #print(probabilities)
-    print(formatted_probabilities)
 
     data = []
     for slot, round_probs in formatted_probabilities.items():
