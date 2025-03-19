@@ -13,23 +13,24 @@ if __name__ == "__main__":
 
 
     #Produce Rating csvs
-    #training_games = src.train.get_training_games_stats()
-    #src.ratings.build_rating_features(training_games, rating_metrics)
+    training_games = src.train.get_training_games_stats()
+    src.ratings.build_rating_features(training_games, rating_metrics)
 
 
     #Train models
-    #training_matchups = training_games[['Season', 'Side', 'TeamID', 'OppTeamID', 'Loc', 'OppLoc', 'Win']].copy()
-    #training_matchups = training_matchups[training_matchups['Season'] >= begin_train_year]
-    #matchups_features = src.train.add_rating_features_to_matchups(training_matchups, rating_metrics)
-    #src.train.train_models(matchups_features, ['lr', 'rf', 'nn'])
+    training_matchups = training_games[['Season', 'Side', 'TeamID', 'OppTeamID', 'Loc', 'OppLoc', 'Win']].copy()
+    training_matchups = training_matchups[training_matchups['Season'] >= begin_train_year]
+    matchups_features = src.train.add_rating_features_to_matchups(training_matchups, rating_metrics)
+    src.train.train_models(matchups_features, ['lr', 'rf', 'nn'])
 
-    #src.predict.predict_all_possible_matchups(start_predict, end_predict, rating_metrics)
-    #src.oddstrader_comparison.main()
-    #src.backtest.backtest_predicted_years(['lr', 'rf', 'nn'])
+    src.predict.predict_all_possible_matchups(start_predict, end_predict, rating_metrics)
+    src.oddstrader_comparison.main()
+    src.backtest.backtest_predicted_years(['lr', 'rf', 'nn'])
 
     year = 2025
-    side = 'Women'
-    src.simulate.simulate_proba(year, side, 'lr')
-    src.visualize.advancement_heatmap(year, side, 'lr')
-    src.visualize.tree_diagram(year, side, 'lr')
+    for side in ['Women', 'Men']:
+        src.simulate.simulate_proba(year, side, 'lr')
+        src.visualize.advancement_heatmap(year, side, 'lr')
+        src.visualize.tree_diagram(year, side, 'lr')
 
+    src.predict.save_kaggle_submission(year)

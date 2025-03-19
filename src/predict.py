@@ -6,11 +6,70 @@ from src.train import add_rating_features_to_matchups
 
 from sklearn.preprocessing import StandardScaler
 import pandas as pd
+import numpy as np
 import os
 import glob
 from itertools import combinations, permutations
 from typing import List
 import joblib
+
+
+
+def save_kaggle_submission(year):
+    from src.simulate import get_seeds_slots
+    m_matchups, w_matchups = create_all_possible_matchups(range(year, year + 1))
+    m_kaggle_matchups = m_matchups[m_matchups['Loc'] == 0]
+
+    w_seeds, w_slots = get_seeds_slots(year, 'Women')
+    w_opp_seeds = w_seeds.copy().rename(columns={'TeamID': 'OppTeamID'})
+
+    w_matchups = w_matchups.merge(w_seeds, how = 'left', on = ['Season', 'TeamID'])
+    w_matchups.rename(columns={'Seed': 'TeamSeed'}, inplace=True)
+    w_matchups = w_matchups.merge(w_opp_seeds, how = 'left', on = ['Season', 'OppTeamID'])
+    w_matchups.rename(columns={'Seed': 'OppTeamSeed'}, inplace=True)
+
+
+    w_matchups['TeamSeedNumber'] = w_matchups['TeamSeed'].str.slice(1)
+    w_matchups['OppTeamSeedNumber'] = w_matchups['OppTeamSeed'].str.slice(1)
+    w_matchups['TeamRegion'] = w_matchups['TeamSeed'].str.slice(0,1)
+    w_matchups['OppTeamRegion'] = w_matchups['OppTeamSeed'].str.slice(0,1)
+
+    w_matchups['SameRegion'] = np.where((w_matchups['TeamRegion'] == w_matchups['OppTeamRegion']) & pd.notna(w_matchups['TeamRegion']) & pd.notna(w_matchups['OppTeamRegion']), True, False)
+
+    w_matchups['TourneyMatchupLoc'] = np.where(
+        w_matchups['SameRegion'],
+        np.select(
+            [
+                (w_matchups['TeamSeedNumber'] == '01') & w_matchups['OppTeamSeedNumber'].isin(['16', '16a', '16b', '08', '09']),
+                (w_matchups['TeamSeedNumber'] == '02') & w_matchups['OppTeamSeedNumber'].isin(['15', '07', '10']),
+                (w_matchups['TeamSeedNumber'] == '03') & w_matchups['OppTeamSeedNumber'].isin(['14', '06', '11', '11a', '11b']),
+                (w_matchups['TeamSeedNumber'] == '04') & w_matchups['OppTeamSeedNumber'].isin(['13', '05', '12']),
+                (w_matchups['OppTeamSeedNumber'] == '01') & w_matchups['TeamSeedNumber'].isin(['16', '16a', '16b', '08', '09']),
+                (w_matchups['OppTeamSeedNumber'] == '02') & w_matchups['TeamSeedNumber'].isin(['15', '07', '10']),
+                (w_matchups['OppTeamSeedNumber'] == '03') & w_matchups['TeamSeedNumber'].isin(['14', '06', '11', '11a', '11b']),
+                (w_matchups['OppTeamSeedNumber'] == '04') & w_matchups['TeamSeedNumber'].isin(['13', '05', '12'])
+            ],
+            [1, 1, 1, 1, -1, -1, -1, -1],
+            default=0
+        ),
+        0
+    )
+
+
+    w_kaggle_matchups = w_matchups[w_matchups['Loc'] == w_matchups['TourneyMatchupLoc']]
+
+    all_kaggle_matchups = pd.concat([m_kaggle_matchups, w_kaggle_matchups])
+    all_kaggle_matchups = all_kaggle_matchups[all_kaggle_matchups['TeamID'] < all_kaggle_matchups['OppTeamID']]
+
+    #print(all_kaggle_matchups['TeamID'].value_counts())
+    #print(all_kaggle_matchups['OppTeamID'].value_counts())
+    #print(all_kaggle_matchups)
+    kaggle_predictions = append_predictions_to_matchups(all_kaggle_matchups, 'lr')
+    kaggle_predictions['ID'] = kaggle_predictions['Season'].astype(str) + '_' + kaggle_predictions['TeamID'].astype(str) + '_' + kaggle_predictions['OppTeamID'].astype(str)
+    kaggle_submission = kaggle_predictions[['ID', 'Pred']]
+    print(kaggle_submission)
+    kaggle_submission.to_csv("stored_csvs/submission.csv", index=False)
+
 
 def append_predictions_to_matchups(matchups: pd.DataFrame, model_type) -> pd.DataFrame:
     '''matchups must have TeamID and OppTeamID cols among others'''
@@ -120,4 +179,5 @@ if __name__ == "__main__":
                       'AstPercent', 'PointsPerPoss', 'TOPerPoss', 'StlPerPoss', 'BlkPerPoss', 'PFPerPoss']
     start_predict = 2021
     end_predict = 2025
-    predict_all_possible_matchups(start_predict, end_predict, rating_metrics)
+    #predict_all_possible_matchups(start_predict, end_predict, rating_metrics)
+    save_kaggle_submission(2025)

@@ -44,8 +44,9 @@ def advancement_heatmap(year, side, model_type):
     # To show all the team names, adjust the tick parameters
     plt.tight_layout()  # Ensures there's enough space to show labels
 
-    # Show the plot
-    plt.show()
+    filename = f'heatmap_{side}_{year}.png'
+    plt.savefig(filename, format='png', dpi=300)  # Save as PNG with high resolution
+    plt.show()  # Show the plot
 
 def get_advancement_dict(year, side, model_type):
     with open(f"simulated_tournaments/{side[0]}_{year}_{model_type}_proba.json", "r") as file:
@@ -79,7 +80,6 @@ def tree_diagram(year, side, model_type):
     seeds, slots = get_seeds_slots(year, side)  # Slot and seed info
     slots = prefix_r0_to_seeds(slots)
 
-    print(probs)
     existing_slots = slots['Slot'].values.tolist()
 
     new_rows = []
@@ -101,7 +101,6 @@ def tree_diagram(year, side, model_type):
         slots = pd.concat([slots, new_rows_df], ignore_index=True)  # Add the new rows to 'slots'
 
     slots = slots.sort_values(by="Slot")
-    print(slots)
 
     # Create a directed graph
     graph = graphviz.Digraph(node_attr={'shape': 'box', 'style': 'filled', 'fillcolor': 'lightblue'}, graph_attr={'rankdir': 'LR'})
@@ -111,10 +110,6 @@ def tree_diagram(year, side, model_type):
         slot_name = row["Slot"]
         teams_probabilities = probs.get(slot_name, {})
         formatted_teams = "\n".join([f"{team}: {prob*100:.2f}%" for team, prob in sorted(teams_probabilities.items(), key=lambda x: x[1], reverse=True)])
-
-        if 'R0' in slot_name:
-            print(slot_name)
-            print(formatted_teams)
 
 
         # Format the node label to include team names and their probabilities
@@ -131,5 +126,5 @@ def tree_diagram(year, side, model_type):
             graph.edge(row["WeakSeed"], slot_name, color="red", style="solid")
 
     # Render and view the graph
-    graph.render('bracket_graph', format='png', cleanup=True)
+    graph.render(f'bracket_{side}_{year}', format='png', cleanup=True)
     graph.view()
