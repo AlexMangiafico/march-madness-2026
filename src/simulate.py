@@ -57,14 +57,24 @@ def simulate_bracket(year, side, num_simulations):
 
     #return advancement_probs
 
+def find_team_seed(team_id, seeds):
+    print(team_id)
+    print(seeds)
+    return int(seeds[seeds['TeamID'] == team_id]['Seed'].iloc[0][1:3])
 
-def predict_matchup_proba(team_probs, opp_probs, year, predictions):
+def predict_matchup_proba(team_probs, opp_probs, year, side, predictions, slot, seeds):
     slot_probs = {}
 
     for team, appearance1 in team_probs.items():
         for opp_team, appearance2 in opp_probs.items():
-
-            team_win_prob = predictions[(predictions['Season'] == year) & (predictions['TeamID'] == team) & (predictions['OppTeamID'] == opp_team) & (predictions['Loc'] == 0)]['Pred'].iloc[0]
+            if side ==  'Women' and (slot[:2] == 'R1' or slot[:2] == 'R2') and (find_team_seed(team, seeds) <= 4):
+                team_win_prob = predictions[(predictions['Season'] == year) & (predictions['TeamID'] == team) & (
+                            predictions['OppTeamID'] == opp_team) & (predictions['Loc'] == 1)]['Pred'].iloc[0]
+            elif side ==  'Women' and (slot[:2] == 'R1' or slot[:2] == 'R2') and (find_team_seed(opp_team, seeds) <= 4):
+                team_win_prob = predictions[(predictions['Season'] == year) & (predictions['TeamID'] == team) & (
+                            predictions['OppTeamID'] == opp_team) & (predictions['Loc'] == -1)]['Pred'].iloc[0]
+            else:
+                team_win_prob = predictions[(predictions['Season'] == year) & (predictions['TeamID'] == team) & (predictions['OppTeamID'] == opp_team) & (predictions['Loc'] == 0)]['Pred'].iloc[0]
 
             win_prob = appearance1 * appearance2 * team_win_prob
             slot_probs[team] = slot_probs.get(team, 0) + win_prob
@@ -74,6 +84,7 @@ def predict_matchup_proba(team_probs, opp_probs, year, predictions):
 def simulate_proba(year, side, model_type):
     predictions = pd.read_csv(f"stored_csvs/{side[0].lower()}_{model_type}_model_predictions.csv")
     seeds, slots = get_seeds_slots(year, side)
+
     slots['Loc'] = 0
     slots['Side'] = side
 
@@ -93,12 +104,14 @@ def simulate_proba(year, side, model_type):
             if not isinstance(team_probs, dict) or not isinstance(opp_probs, dict):
                 continue  # Skip if missing probabilities
 
-            new_decided[slot] = predict_matchup_proba(team_probs, opp_probs, year, predictions)
+            new_decided[slot] = predict_matchup_proba(team_probs, opp_probs, year, side, predictions, slot, seeds)
 
         decided.update(new_decided)
         undecided = undecided[~undecided['Slot'].isin(new_decided)].copy()
 
-        team_names = pd.read_csv('kaggle_data/men/MTeams.csv')
+        m_team_names = pd.read_csv('kaggle_data/men/MTeams.csv')
+        w_team_names = pd.read_csv('kaggle_data/women/WTeams.csv')
+        team_names = pd.concat([m_team_names, w_team_names])
         id_to_name = dict(zip(team_names['TeamID'], team_names['TeamName']))
         team_name_prob_dict = {}
         for slot, team_probs in decided.items():
@@ -112,11 +125,6 @@ def simulate_proba(year, side, model_type):
 if __name__ == "__main__":
     year = 2024
     side = 'Men'
-    num_simulations = 3
-    #simulate_bracket(year, side, num_simulations)
-    # for key, probs in advancement_probs.items():
-    #     print(f"{key}: {dict(probs)}")
-
     simulate_proba(year, side, 'lr')
 
 

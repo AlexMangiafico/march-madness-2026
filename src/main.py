@@ -12,7 +12,7 @@ if __name__ == "__main__":
     end_predict = 2025
 
 
-    #Produce Rating csvs (second line takes ~12 minutes because it goes back to 1985 for men just in case)
+    #Produce Rating csvs
     #training_games = src.train.get_training_games_stats()
     #src.ratings.build_rating_features(training_games, rating_metrics)
 
@@ -24,13 +24,12 @@ if __name__ == "__main__":
     #src.train.train_models(matchups_features, ['lr', 'rf', 'nn'])
 
     #src.predict.predict_all_possible_matchups(start_predict, end_predict, rating_metrics)
-    src.oddstrader_comparison.main()
+    #src.oddstrader_comparison.main()
     #src.backtest.backtest_predicted_years(['lr', 'rf', 'nn'])
 
     year = 2025
-    side = 'Men'
-    #num_simulations = 3
-    #src.simulate.simulate_proba(year, side, 'lr')
-    #src.visualize.advancement_heatmap(year, side, 'lr')
-    #src.visualize.tree_diagram(year, side, 'lr')
+    side = 'Women'
+    src.simulate.simulate_proba(year, side, 'lr')
+    src.visualize.advancement_heatmap(year, side, 'lr')
+    src.visualize.tree_diagram(year, side, 'lr')
 

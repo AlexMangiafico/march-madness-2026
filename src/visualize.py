@@ -2,6 +2,11 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 import json
+import graphviz
+import networkx as nx
+import matplotlib.pyplot as plt
+
+from src.simulate import get_seeds_slots
 
 
 
@@ -57,6 +62,74 @@ def get_advancement_dict(year, side, model_type):
     }
     return formatted_probabilities
 
+def prefix_r0_to_seeds(slots):
+    # Add "R0" to the beginning of any value in StrongSeed and WeakSeed that doesn't start with "R"
+    slots['Slot'] = slots['Slot'].apply(lambda x: f'R0{x}' if isinstance(x, str) and not x.startswith('R') else x)
+    slots['StrongSeed'] = slots['StrongSeed'].apply(
+        lambda x: f'R0{x}' if isinstance(x, str) and not x.startswith('R') and 'a' not in x and 'b' not in x else x
+    )
+    slots['WeakSeed'] = slots['WeakSeed'].apply(
+        lambda x: f'R0{x}' if isinstance(x, str) and not x.startswith('R') and 'a' not in x and 'b' not in x else x
+    )
+    return slots
+
 def tree_diagram(year, side, model_type):
-    probs = get_advancement_dict(year, side, model_type)
+    # Assuming get_advancement_dict() and get_seeds_slots() are already defined
+    probs = get_advancement_dict(year, side, model_type)  # Probability data
+    seeds, slots = get_seeds_slots(year, side)  # Slot and seed info
+    slots = prefix_r0_to_seeds(slots)
+
     print(probs)
+    existing_slots = slots['Slot'].values.tolist()
+
+    new_rows = []
+
+    for slot_name in probs:
+        if slot_name not in existing_slots:
+            # If the slot is not in the 'slots' DataFrame, add a new row with no seeds
+            new_row = {
+                "Season": year,
+                "Slot": slot_name,
+                "StrongSeed": None,  # No strong seed for this new node
+                "WeakSeed": None  # No weak seed for this new node
+            }
+            new_rows.append(new_row)  # Collect new rows in a list
+
+    # Concatenate the new rows with the existing slots DataFrame
+    if new_rows:
+        new_rows_df = pd.DataFrame(new_rows)
+        slots = pd.concat([slots, new_rows_df], ignore_index=True)  # Add the new rows to 'slots'
+
+    slots = slots.sort_values(by="Slot")
+    print(slots)
+
+    # Create a directed graph
+    graph = graphviz.Digraph(node_attr={'shape': 'box', 'style': 'filled', 'fillcolor': 'lightblue'}, graph_attr={'rankdir': 'LR'})
+    # Loop through each slot in the slots DataFrame
+    for _, row in slots.iterrows():
+        # Get the teams and their probabilities for the current slot (e.g., "R5WX")
+        slot_name = row["Slot"]
+        teams_probabilities = probs.get(slot_name, {})
+        formatted_teams = "\n".join([f"{team}: {prob*100:.2f}%" for team, prob in sorted(teams_probabilities.items(), key=lambda x: x[1], reverse=True)])
+
+        if 'R0' in slot_name:
+            print(slot_name)
+            print(formatted_teams)
+
+
+        # Format the node label to include team names and their probabilities
+
+        # Add nodes with the teams' names and their probabilities
+        graph.node(slot_name, label=f"{slot_name}\n{formatted_teams}", style="filled", fillcolor="lightyellow")
+        #graph.node(row["StrongSeed"], label=row["StrongSeed"], style="filled", fillcolor="lightgreen")
+        #graph.node(row["WeakSeed"], label=row["WeakSeed"], style="filled", fillcolor="lightpink")
+
+        # Add directed edges from the strong and weak seed to the current slot, if they exist
+        if pd.notna(row["StrongSeed"]):
+            graph.edge(row["StrongSeed"], slot_name, color="blue", style="solid")
+        if pd.notna(row["WeakSeed"]):
+            graph.edge(row["WeakSeed"], slot_name, color="red", style="solid")
+
+    # Render and view the graph
+    graph.render('bracket_graph', format='png', cleanup=True)
+    graph.view()
