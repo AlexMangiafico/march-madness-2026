@@ -23,14 +23,23 @@ if __name__ == "__main__":
     matchups_features = src.train.add_rating_features_to_matchups(training_matchups, rating_metrics)
     src.train.train_models(matchups_features, ['lr', 'rf', 'nn'])
 
+    #Make predictions
     src.predict.predict_all_possible_matchups(start_predict, end_predict, rating_metrics)
+
+    #Compare to betting markets
     src.oddstrader_comparison.main()
+
+    #Backtest on previous tournaments
     src.backtest.backtest_predicted_years(['lr', 'rf', 'nn'])
 
-    # year = 2025
-    # for side in ['Women', 'Men']:
-    #     src.simulate.simulate_proba(year, side, 'lr')
-    #     src.visualize.advancement_heatmap(year, side, 'lr')
-    #     src.visualize.tree_diagram(year, side, 'lr')
-    #
-    # src.predict.save_kaggle_submission(year)
+    #Display results for this year's tournaments
+    year = 2025
+
+    for side in ['Women', 'Men']:
+        src.simulate.simulate_proba(year, side, 'lr')
+        src.simulate.simulate_bracket(year, side, 'lr', 1)
+        src.visualize.advancement_heatmap(year, side, 'lr')
+        src.visualize.tree_diagram(year, side, 'lr')
+
+    #Make kaggle submission
+    src.predict.save_kaggle_submission(year)

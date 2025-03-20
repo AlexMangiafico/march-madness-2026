@@ -54,6 +54,8 @@ def get_advancement_dict(year, side, model_type):
     """
     Loads and filters the simulated tournament data to return the probability of each team advancing.
     """
+
+    #Change proba to 1 here to see a single heatmap instead of the probability ones
     with open(f"simulated_tournaments/{side[0]}_{year}_{model_type}_proba.json", "r") as file:
         slot_probabilities = json.load(file)
 

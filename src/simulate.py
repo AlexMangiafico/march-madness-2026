@@ -35,7 +35,7 @@ def convert_to_probabilities(count_dict):
     return prob_dict
 
 
-def simulate_single_tourney(seeds, slots):
+def simulate_single_tourney(seeds, slots, model_type):
     """
     Simulate a single tournament bracket.
     """
@@ -50,7 +50,7 @@ def simulate_single_tourney(seeds, slots):
         undecided['OppTeamID'] = undecided['WeakSeed'].map(decided)
 
         # Append predictions to the matchups
-        undecided = append_predictions_to_matchups(undecided, 'lr')
+        undecided = append_predictions_to_matchups(undecided, model_type)
         # Simulate winners based on predictions
         undecided['SimulatedWinner'] = np.where(np.random.rand(len(undecided)) < undecided['Pred'], undecided['TeamID'],
                                                 undecided['OppTeamID'])
@@ -63,7 +63,7 @@ def simulate_single_tourney(seeds, slots):
 
     return decided
 
-def simulate_bracket(year, side, num_simulations):
+def simulate_bracket(year, side, model_type, num_simulations):
     """
     Simulate an entire tournament bracket multiple times and calculate advancement probabilities.
     """
@@ -76,7 +76,7 @@ def simulate_bracket(year, side, num_simulations):
 
     # Run the simulations and store the results
     for _ in range(num_simulations):
-        new_simulated_results = simulate_single_tourney(seeds, slots)
+        new_simulated_results = simulate_single_tourney(seeds, slots, model_type)
         # Update results by incrementing the count of simulated winners
         for key, value in new_simulated_results.items():
             compiled_simulated_results[key][value] += 1
@@ -84,9 +84,21 @@ def simulate_bracket(year, side, num_simulations):
     # Convert the results into probabilities
     advancement_probs = convert_to_probabilities(compiled_simulated_results)
 
+    # Load team names and map team IDs to team names
+    m_team_names = pd.read_csv('kaggle_data/men/MTeams.csv')
+    w_team_names = pd.read_csv('kaggle_data/women/WTeams.csv')
+    team_names = pd.concat([m_team_names, w_team_names])
+    id_to_name = dict(zip(team_names['TeamID'], team_names['TeamName']))
+
+    team_name_prob_dict = {}
+    # Map the team names to probabilities
+    for slot, team_probs in advancement_probs.items():
+        team_name_prob_dict[slot] = {id_to_name.get(int(team_id), int(team_id)): prob for team_id, prob in
+                                     team_probs.items()}
+
     # Save the simulated probabilities to a JSON file
-    with open(f"simulated_tournaments/{side[0]}_{year}_{num_simulations}.json", "w") as file:
-        json.dump(advancement_probs, file)
+    with open(f"simulated_tournaments/{side[0]}_{year}_{model_type}_{num_simulations}.json", "w") as file:
+        json.dump(team_name_prob_dict, file)
 
 def find_team_seed(team_id, seeds):
     """
@@ -177,7 +189,7 @@ def simulate_proba(year, side, model_type):
 
 
 if __name__ == "__main__":
-    year = 2024
+    year = 2025
     side = 'Men'
     simulate_proba(year, side, 'lr')
 
