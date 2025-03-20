@@ -27,10 +27,10 @@ if __name__ == "__main__":
     src.oddstrader_comparison.main()
     src.backtest.backtest_predicted_years(['lr', 'rf', 'nn'])
 
-    year = 2025
-    for side in ['Women', 'Men']:
-        src.simulate.simulate_proba(year, side, 'lr')
-        src.visualize.advancement_heatmap(year, side, 'lr')
-        src.visualize.tree_diagram(year, side, 'lr')
-
-    src.predict.save_kaggle_submission(year)
+    # year = 2025
+    # for side in ['Women', 'Men']:
+    #     src.simulate.simulate_proba(year, side, 'lr')
+    #     src.visualize.advancement_heatmap(year, side, 'lr')
+    #     src.visualize.tree_diagram(year, side, 'lr')
+    #
+    # src.predict.save_kaggle_submission(year)
