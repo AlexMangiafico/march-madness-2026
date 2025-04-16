@@ -8,6 +8,7 @@ from sklearn.metrics import accuracy_score
 
 import pandas as pd
 from typing import List
+import matplotlib.pyplot as plt
 
 
 def get_predicted_years(model_type: str) -> List[int]:
@@ -56,21 +57,46 @@ def find_mse(predictions: pd.DataFrame, true_col: str, prediction_col: str) -> f
     return predictions['SquareError'].mean()
 
 
-def mse_by_tourney(predictions: pd.DataFrame, true_col: str, prediction_col: str) -> None:
+def mse_by_tourney(predictions: pd.DataFrame, true_col: str, prediction_col: str):
     """
     Computes and prints the MSE for each tournament and season.
     """
+    mse_dict = {}
+
     for side in ['Men', 'Women']:
+        mse_dict[side] = {}
         side_tourney_games = predictions[predictions['Side'] == side].copy()
         for eos_tourney in side_tourney_games['Tourney'].unique():
+            mse_dict[side][eos_tourney] = {}
             tourney_games = side_tourney_games[side_tourney_games['Tourney'] == eos_tourney].copy()
             for year in tourney_games['Season'].unique():
                 individual_tourney_games = tourney_games[tourney_games['Season'] == year].copy()
                 tourney_mse = find_mse(individual_tourney_games, true_col, prediction_col)
-                #print(f"{side} {eos_tourney} {year}: {len(individual_tourney_games)} games, MSE = {tourney_mse}")
+                mse_dict[side][eos_tourney][year] = tourney_mse
+                print(f"{side} {eos_tourney} {year}: {len(individual_tourney_games)} games, MSE = {tourney_mse:.4f}")
+
+    return mse_dict
 
 
-def backtest_predicted_years(model_types: List[str]) -> None:
+def mse_by_year(predictions: pd.DataFrame, true_col: str, prediction_col: str):
+    """
+    Computes and prints the MSE for each tournament and season.
+    """
+    mse_dict = {}
+
+    for side in ['Men', 'Women']:
+        mse_dict[side] = {}
+        side_tourney_games = predictions[predictions['Side'] == side].copy()
+        for year in side_tourney_games['Season'].unique():
+            year_tourney_games = side_tourney_games[side_tourney_games['Season'] == year].copy()
+            tourney_mse = find_mse(year_tourney_games, true_col, prediction_col)
+            mse_dict[side][year] = tourney_mse
+            print(f"{side} {year}: {len(year_tourney_games)} games, MSE = {tourney_mse:.4f}")
+
+    return mse_dict
+
+
+def backtest_predicted_years(model_types: List[str]):
     """
     Backtests models by evaluating their predictions against actual tournament results.
     Computes overall and tournament-specific MSE.
@@ -79,6 +105,7 @@ def backtest_predicted_years(model_types: List[str]) -> None:
         print('Input at least one model type to backtest')
         return
 
+    model_type_dict = {}
     for model_type in model_types:
         print(f'Backtesting {model_type} model')
 
@@ -95,8 +122,50 @@ def backtest_predicted_years(model_types: List[str]) -> None:
         print(f'All Tournaments MSE: {all_mse}')
 
         # Compute MSE by tournament
-        mse_by_tourney(all_test_tourney_games, 'Win', 'Pred')
+        errors = mse_by_year(all_test_tourney_games, 'Win', 'Pred')
+        model_type_dict[model_type] = errors
+    print(model_type_dict)
+
+    return model_type_dict
+
 
 
 if __name__ == "__main__":
-    backtest_predicted_years(['lr'])
+    performance_histories = backtest_predicted_years(['lr', 'rf', 'nn'])
+
+    years = sorted(performance_histories['lr']['Men'].keys())
+
+    # Extract performances for each model (Men)
+    m_lr_scores = [performance_histories['lr']['Men'][year] for year in years]
+    m_rf_scores = [performance_histories['rf']['Men'][year] for year in years]
+    m_nn_scores = [performance_histories['nn']['Men'][year] for year in years]
+
+    # Extract performances for each model (Women)
+    w_lr_scores = [performance_histories['lr']['Women'][year] for year in years]
+    w_rf_scores = [performance_histories['rf']['Women'][year] for year in years]
+    w_nn_scores = [performance_histories['nn']['Women'][year] for year in years]
+
+    # Create side-by-side plots
+    fig, axes = plt.subplots(1, 2, figsize=(16, 6), sharey=True)
+
+    # Men's plot
+    axes[0].plot(years, m_lr_scores, marker='o', label='Logistic Regression')
+    axes[0].plot(years, m_rf_scores, marker='s', label='Random Forest')
+    axes[0].plot(years, m_nn_scores, marker='^', label='Neural Network')
+    axes[0].set_title("Men's NCAA Tournament (2021–2024)")
+    axes[0].set_xlabel("Year")
+    axes[0].set_ylabel("Log Loss")
+    axes[0].legend()
+    axes[0].grid(True)
+
+    # Women's plot
+    axes[1].plot(years, w_lr_scores, marker='o', label='Logistic Regression')
+    axes[1].plot(years, w_rf_scores, marker='s', label='Random Forest')
+    axes[1].plot(years, w_nn_scores, marker='^', label='Neural Network')
+    axes[1].set_title("Women's NCAA Tournament (2021–2024)")
+    axes[1].set_xlabel("Year")
+    axes[1].legend()
+    axes[1].grid(True)
+
+    plt.tight_layout()
+    plt.show()
