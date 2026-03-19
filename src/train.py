@@ -14,8 +14,10 @@ import numpy as np
 from typing import List, Dict
 import joblib
 from tensorflow.keras.models import Sequential
-from tensorflow.keras.layers import Dense, Input
+from tensorflow.keras.layers import Dense, Input, Dropout
 from tensorflow.keras.optimizers import Adam
+from tensorflow.keras.callbacks import EarlyStopping, ReduceLROnPlateau
+from xgboost import XGBClassifier
 
 
 def expand_on_wl_cols(df_to_expand: pd.DataFrame) -> pd.DataFrame:
@@ -123,7 +125,7 @@ def train_rf(matchups, feature_cols: List[str], pred_col: str = 'Win', n_estimat
 def train_nn(matchups, feature_cols: List[str], pred_col: str = 'Win'):
     """
     Trains a neural network model to predict win/loss outcomes using matchups data.
-    Evaluates the model's accuracy and loss on the test set.
+    Uses early stopping, dropout, and learning rate scheduling for better performance.
     """
     # Prepare features (X) and target (y)
     X = matchups[feature_cols]
@@ -139,25 +141,99 @@ def train_nn(matchups, feature_cols: List[str], pred_col: str = 'Win'):
     # Define the neural network model
     model = Sequential([
         Input(shape=(X_train.shape[1],)),
-        Dense(18, activation='relu'),
-        Dense(10, activation='relu'),
-        Dense(1, activation='sigmoid')  # Single neuron for binary classification
+        Dense(64, activation='relu'),
+        Dropout(0.3),
+        Dense(32, activation='relu'),
+        Dropout(0.2),
+        Dense(16, activation='relu'),
+        Dense(1, activation='sigmoid')
     ])
 
     # Compile the model with Adam optimizer and binary crossentropy loss
-    model.compile(optimizer=Adam(learning_rate=0.0001),
+    model.compile(optimizer=Adam(learning_rate=0.001),
                   loss='binary_crossentropy',
                   metrics=['accuracy'])
 
+    # Callbacks for early stopping and learning rate reduction
+    early_stop = EarlyStopping(monitor='val_loss', patience=15, restore_best_weights=True, verbose=0)
+    reduce_lr = ReduceLROnPlateau(monitor='val_loss', factor=0.5, patience=5, min_lr=1e-6, verbose=0)
+
     # Train the model
-    history = model.fit(X_train, y_train, epochs=10, batch_size=32, validation_split=0.2, verbose=0)
+    history = model.fit(X_train, y_train, epochs=200, batch_size=64,
+                        validation_split=0.2, verbose=0,
+                        callbacks=[early_stop, reduce_lr])
 
     # Evaluate the model on the test data
     test_loss, test_accuracy = model.evaluate(X_test, y_test)
-    print(f"Test Accuracy: {test_accuracy:.2f}")
-    print(f"Test Loss: {test_loss:.2f}")
+    best_val_loss = min(history.history['val_loss'])
+    epochs_trained = len(history.history['loss'])
+    print(f"NN: {epochs_trained} epochs, Test Loss: {test_loss:.4f}, Val Loss: {best_val_loss:.4f}, Test Acc: {test_accuracy:.2f}")
 
     return model, scaler
+
+
+def train_xgb(matchups, feature_cols: List[str], pred_col: str = 'Win'):
+    """
+    Trains an XGBoost classifier on matchups data and evaluates its performance.
+    Uses early stopping and cross-validation.
+    """
+    X = matchups[feature_cols]
+    y = matchups[pred_col]
+
+    scaler = StandardScaler()
+    X_scaled = scaler.fit_transform(X)
+
+    # Split for early stopping eval set
+    X_train, X_val, y_train, y_val = train_test_split(X_scaled, y, test_size=0.2, random_state=42)
+
+    # Train with early stopping on validation set
+    model = XGBClassifier(
+        n_estimators=500,
+        max_depth=4,
+        learning_rate=0.05,
+        subsample=0.8,
+        colsample_bytree=0.8,
+        eval_metric='logloss',
+        early_stopping_rounds=50,
+        random_state=42,
+        verbosity=0
+    )
+    model.fit(X_train, y_train, eval_set=[(X_val, y_val)], verbose=False)
+    best_n = model.best_iteration + 1
+    print(f"XGB early stopping: best iteration = {best_n}")
+
+    # Cross-validation with fixed n_estimators (no early stopping in CV)
+    cv_model = XGBClassifier(
+        n_estimators=best_n,
+        max_depth=4,
+        learning_rate=0.05,
+        subsample=0.8,
+        colsample_bytree=0.8,
+        eval_metric='logloss',
+        random_state=42,
+        verbosity=0
+    )
+    cv_log_loss = cross_val_score(cv_model, X_scaled, y, cv=5, scoring='neg_log_loss')
+    cv_log_loss = -cv_log_loss
+
+    print(f"Cross-validated xgb log loss scores: {cv_log_loss}")
+    print(f"Mean log loss: {np.mean(cv_log_loss)}")
+    print(f"Standard deviation: {np.std(cv_log_loss)}")
+
+    # Retrain on full data with best n_estimators
+    final_model = XGBClassifier(
+        n_estimators=best_n,
+        max_depth=4,
+        learning_rate=0.05,
+        subsample=0.8,
+        colsample_bytree=0.8,
+        eval_metric='logloss',
+        random_state=42,
+        verbosity=0
+    )
+    final_model.fit(X_scaled, y, verbose=False)
+
+    return final_model, scaler
 
 
 def add_rating_features_to_matchups(matchups_expanded: pd.DataFrame, all_rating_features):
@@ -201,7 +277,7 @@ def train_models(matchups, which_models):
 
     # Define feature columns and model training functions
     feature_cols = [col for col in matchups.columns if ('Product' in col or col in ['Loc']) and 'Points' not in col]
-    model_funcs = {'lr': train_lr, 'rf': train_rf, 'nn': train_nn}
+    model_funcs = {'lr': train_lr, 'rf': train_rf, 'nn': train_nn, 'xgb': train_xgb}
 
     # Iterate over the specified models
     for model_type in which_models:

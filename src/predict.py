@@ -14,7 +14,7 @@ from typing import List
 import joblib
 
 
-def save_kaggle_submission(year):
+def save_kaggle_submission(year, model_type='lr'):
     """
     Generate and save Kaggle submission for the given year.
     This includes processing matchups, predicting outcomes, and comparing to a sample submission.
@@ -79,13 +79,19 @@ def save_kaggle_submission(year):
     all_kaggle_matchups = all_kaggle_matchups[all_kaggle_matchups['TeamID'] < all_kaggle_matchups['OppTeamID']]
 
     # Append predictions to matchups
-    kaggle_predictions = append_predictions_to_matchups(all_kaggle_matchups, 'lr')
+    kaggle_predictions = append_predictions_to_matchups(all_kaggle_matchups, model_type)
 
-    # Remove unnecessary teams from the predictions
-    unnecessary_ids = [3366, 3446, 3118, 3432, 3128, 3215, 3109, 3289, 3121, 3302, 3445, 3134, 3383, 3216, 3147, 3327]
-    kaggle_predictions = kaggle_predictions[
-        (~kaggle_predictions['TeamID'].isin(unnecessary_ids)) & (
-            ~kaggle_predictions['OppTeamID'].isin(unnecessary_ids))]
+    # Dynamically determine which team IDs to keep based on sample submission
+    import glob as _glob
+    sample_files = _glob.glob('kaggle_data/SampleSubmission*.csv')
+    if sample_files:
+        sample_sub = pd.read_csv(sample_files[0])
+        # Extract all valid team IDs from the sample submission
+        sample_ids = sample_sub['ID'].str.split('_', expand=True)
+        valid_team_ids = set(sample_ids[1].astype(int).tolist() + sample_ids[2].astype(int).tolist())
+        kaggle_predictions = kaggle_predictions[
+            (kaggle_predictions['TeamID'].isin(valid_team_ids)) & (
+                kaggle_predictions['OppTeamID'].isin(valid_team_ids))]
 
     # Generate submission ID and save the Kaggle submission
     kaggle_predictions['ID'] = kaggle_predictions['Season'].astype(str) + '_' + kaggle_predictions['TeamID'].astype(
@@ -93,13 +99,23 @@ def save_kaggle_submission(year):
     kaggle_submission = kaggle_predictions[['ID', 'Pred']]
 
     # Read the sample submission and compare rows
-    sample_submissions = pd.read_csv('kaggle_data/SampleSubmissionStage2.csv')
+    # Try different sample submission filenames (varies by year/stage)
+    import glob as _glob
+    sample_files = _glob.glob('kaggle_data/SampleSubmission*.csv')
+    if not sample_files:
+        print("WARNING: No sample submission file found in kaggle_data/. Saving without validation.")
+        kaggle_submission.to_csv("stored_csvs/submission.csv", index=False)
+        return
+    sample_submissions = pd.read_csv(sample_files[0])
+    print(f"Validating against {sample_files[0]}")
     num_discrepancies = compare_rows(kaggle_submission, sample_submissions)
 
+    submission_filename = f"stored_csvs/{model_type}_submission.csv" if model_type != 'lr' else "stored_csvs/submission.csv"
     if num_discrepancies == 0:
-        kaggle_submission.to_csv("stored_csvs/submission.csv", index=False)
+        kaggle_submission.to_csv(submission_filename, index=False)
+        print(f"Saved {submission_filename} ({len(kaggle_submission)} rows)")
     else:
-        print('Wrong matchup IDs')
+        print(f'Wrong matchup IDs for {model_type}')
 
     # Alternate submission where all of Duke's win probabilities are set to 1
     second_kaggle_predictions = kaggle_predictions.copy()
@@ -113,6 +129,53 @@ def save_kaggle_submission(year):
         duke_kaggle_submission.to_csv("stored_csvs/second_submission.csv", index=False)
     else:
         print('Wrong matchup IDs')
+
+
+def save_ensemble_kaggle_submission(year, model_types=('lr', 'xgb', 'nn')):
+    """
+    Generate an ensemble submission by averaging predictions from multiple models.
+    """
+    # Load the base LR submission to get the ID column and structure
+    base_sub = pd.read_csv('stored_csvs/submission.csv')
+
+    # Load all model prediction CSVs and average them
+    all_preds = []
+    for mt in model_types:
+        m_path = f"stored_csvs/m_{mt}_model_predictions.csv"
+        w_path = f"stored_csvs/w_{mt}_model_predictions.csv"
+        try:
+            m_pred = pd.read_csv(m_path)
+            w_pred = pd.read_csv(w_path)
+            combined = pd.concat([m_pred, w_pred], ignore_index=True)
+            all_preds.append((mt, combined))
+            print(f"  Loaded {mt} predictions ({len(combined)} rows)")
+        except FileNotFoundError:
+            print(f"  WARNING: {mt} predictions not found, skipping")
+
+    if len(all_preds) < 2:
+        print("Need at least 2 models for ensemble, falling back to single model")
+        return
+
+    # Merge predictions on the matchup key
+    ensemble = all_preds[0][1][['TeamID', 'OppTeamID', 'Side', 'Season', 'Loc']].copy()
+    for mt, pred_df in all_preds:
+        ensemble = ensemble.merge(
+            pred_df[['TeamID', 'OppTeamID', 'Side', 'Season', 'Loc', 'Pred']].rename(columns={'Pred': f'Pred_{mt}'}),
+            on=['TeamID', 'OppTeamID', 'Side', 'Season', 'Loc'],
+            how='inner'
+        )
+
+    # Average predictions
+    pred_cols = [f'Pred_{mt}' for mt, _ in all_preds]
+    ensemble['Pred'] = ensemble[pred_cols].mean(axis=1)
+
+    # Save ensemble predictions for each side (so save_kaggle_submission can use them)
+    for side_prefix, side_name in [('m', 'Men'), ('w', 'Women')]:
+        side_ensemble = ensemble[ensemble['Side'] == side_name][['TeamID', 'OppTeamID', 'Side', 'Season', 'Loc', 'Pred']]
+        side_ensemble.to_csv(f"stored_csvs/{side_prefix}_ensemble_model_predictions.csv", index=False)
+
+    # Now generate the kaggle submission using ensemble predictions
+    save_kaggle_submission(year, model_type='ensemble')
 
 
 def compare_rows(my_submission, sample):
@@ -204,7 +267,7 @@ def create_all_possible_matchups(years: range):
 
     # These columns aren't provided, assumed data for women's teams
     w_all_teams['FirstD1Season'] = 2000
-    w_all_teams['LastD1Season'] = 2025
+    w_all_teams['LastD1Season'] = 2026
 
     m_matchups_by_year = []
     w_matchups_by_year = []
@@ -267,6 +330,6 @@ if __name__ == "__main__":
     rating_metrics = ['Score', 'Possessions', 'FGPercent', 'FG3Percent', 'Att3Percent', 'FTPercent', 'ORPercent',
                       'AstPercent', 'PointsPerPoss', 'TOPerPoss', 'StlPerPoss', 'BlkPerPoss', 'PFPerPoss']
     start_predict = 2021
-    end_predict = 2025
+    end_predict = 2026
     predict_all_possible_matchups(start_predict, end_predict, rating_metrics)
-    save_kaggle_submission(2025)
+    save_kaggle_submission(2026)

@@ -132,7 +132,6 @@ def backtest_predicted_years(model_types: List[str]):
 
 if __name__ == "__main__":
     performance_histories = backtest_predicted_years(['lr', 'rf', 'nn'])
-
     years = sorted(performance_histories['lr']['Men'].keys())
 
     # Extract performances for each model (Men)
@@ -152,7 +151,7 @@ if __name__ == "__main__":
     axes[0].plot(years, m_lr_scores, marker='o', label='Logistic Regression')
     axes[0].plot(years, m_rf_scores, marker='s', label='Random Forest')
     axes[0].plot(years, m_nn_scores, marker='^', label='Neural Network')
-    axes[0].set_title("Men's NCAA Tournament (2021–2024)")
+    axes[0].set_title("All Men's Postseason Tournaments (2021–2024)")
     axes[0].set_xlabel("Year")
     axes[0].set_ylabel("Log Loss")
     axes[0].legend()
@@ -162,7 +161,7 @@ if __name__ == "__main__":
     axes[1].plot(years, w_lr_scores, marker='o', label='Logistic Regression')
     axes[1].plot(years, w_rf_scores, marker='s', label='Random Forest')
     axes[1].plot(years, w_nn_scores, marker='^', label='Neural Network')
-    axes[1].set_title("Women's NCAA Tournament (2021–2024)")
+    axes[1].set_title("All Women's Postseason Tournaments (2021–2024)")
     axes[1].set_xlabel("Year")
     axes[1].legend()
     axes[1].grid(True)

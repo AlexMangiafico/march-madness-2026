@@ -189,7 +189,7 @@ def simulate_proba(year, side, model_type):
 
 
 if __name__ == "__main__":
-    year = 2025
+    year = 2026
     side = 'Men'
     simulate_proba(year, side, 'lr')
 
